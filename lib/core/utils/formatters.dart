@@ -19,3 +19,9 @@ String formatShortDate(DateTime date) => _shortDateFormat.format(date);
 /// 142.0 -> "142", 2.5 -> "2.5"
 String formatBags(double bags) =>
     bags == bags.roundToDouble() ? formatNumber(bags) : bags.toStringAsFixed(1);
+
+  final DateFormat _dayLabelFormat = DateFormat('EEEE, d MMM');
+
+/// "SATURDAY, 17 OCT"
+String formatDayLabel(DateTime date) =>
+    _dayLabelFormat.format(date).toUpperCase();  

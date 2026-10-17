@@ -38,6 +38,7 @@ class AppColors {
   static const vaccine = blue;
   static const vaccineTint = blueTint;
   static const feed = emerald;
+    static const mint = Color(0xFF6EE7B7); // bright green text on dark green
   static const feedTint = greenTint;
   static const money = amber;
   static const moneyTint = amberTint;

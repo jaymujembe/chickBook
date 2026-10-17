@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../providers/batch_provider.dart';
 import '../widgets/batch_card.dart';
 import 'add_batch_screen.dart';
+import '../../../shared/widgets/pill_chip.dart';
 
 class BatchesScreen extends StatelessWidget {
   const BatchesScreen({super.key});
@@ -14,27 +15,16 @@ class BatchesScreen extends StatelessWidget {
         .push(MaterialPageRoute<void>(builder: (_) => const AddBatchScreen()));
   }
 
-  Widget _filterChip(
+   Widget _filterChip(
     BuildContext context,
     BatchProvider provider,
     String label,
     BatchFilter value,
   ) {
-    final selected = provider.filter == value;
-
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      onSelected: (_) => provider.setFilter(value),
-      shape: const StadiumBorder(),
-      backgroundColor: Colors.white,
-      selectedColor: AppColors.primary,
-      side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
-      labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: selected ? Colors.white : AppColors.slateText,
-        fontWeight: FontWeight.w600,
-      ),
+    return PillChip(
+      label: label,
+      selected: provider.filter == value,
+      onTap: () => provider.setFilter(value),
     );
   }
 
