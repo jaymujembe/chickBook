@@ -173,11 +173,11 @@ class _StatsPanel extends StatelessWidget {
               ),
             ),
             const VerticalDivider(width: 1),
-            Expanded(
+                       Expanded(
               child: _Stat(
-                label: 'Chick cost',
-                value: formatMoney(batch.chickCost),
-                caption: 'total',
+                label: 'Feed used',
+                value: '${formatBags(summary.feedBags)} bags',
+                caption: '${formatNumber(summary.feedKg)} kg',
               ),
             ),
           ],

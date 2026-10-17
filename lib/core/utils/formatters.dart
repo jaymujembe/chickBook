@@ -15,3 +15,7 @@ String formatDate(DateTime date) => _dateFormat.format(date);
 
 /// "12 Oct"
 String formatShortDate(DateTime date) => _shortDateFormat.format(date);
+
+/// 142.0 -> "142", 2.5 -> "2.5"
+String formatBags(double bags) =>
+    bags == bags.roundToDouble() ? formatNumber(bags) : bags.toStringAsFixed(1);

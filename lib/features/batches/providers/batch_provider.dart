@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import '../../../data/models/batch.dart';
 import '../../../data/models/batch_summary.dart';
+import '../../../data/models/feed_record.dart';
 import '../../../data/models/mortality_record.dart';
 import '../../../data/repositories/batch_repository.dart';
+import '../../../data/repositories/feed_repository.dart';
 import '../../../data/repositories/mortality_repository.dart';
 
 enum BatchFilter { all, active, completed }
@@ -11,13 +13,16 @@ class BatchProvider extends ChangeNotifier {
   BatchProvider({
     BatchRepository? batchRepository,
     MortalityRepository? mortalityRepository,
+    FeedRepository? feedRepository,
   })  : _batchRepo = batchRepository ?? BatchRepository(),
-        _mortalityRepo = mortalityRepository ?? MortalityRepository() {
+        _mortalityRepo = mortalityRepository ?? MortalityRepository(),
+        _feedRepo = feedRepository ?? FeedRepository() {
     load();
   }
 
   final BatchRepository _batchRepo;
   final MortalityRepository _mortalityRepo;
+  final FeedRepository _feedRepo;
 
   List<BatchSummary> _summaries = [];
   bool _loading = true;
@@ -63,6 +68,11 @@ class BatchProvider extends ChangeNotifier {
 
   Future<void> recordMortality(MortalityRecord record) async {
     await _mortalityRepo.add(record);
+    await load();
+  }
+
+  Future<void> recordFeed(FeedRecord record) async {
+    await _feedRepo.add(record);
     await load();
   }
 }

@@ -8,6 +8,7 @@ import '../../features/more/screens/more_screen.dart';
 import 'app_bottom_nav.dart';
 import 'quick_action_tile.dart';
 import '../../features/batches/screens/record_mortality_screen.dart';
+import '../../features/batches/screens/log_feed_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -29,6 +30,12 @@ class _MainShellState extends State<MainShell> {
     void _openMortality() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const RecordMortalityScreen()),
+    );
+  }
+
+    void _openLogFeed() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const LogFeedScreen()),
     );
   }
 
@@ -72,7 +79,10 @@ class _MainShellState extends State<MainShell> {
                   label: 'Log feed',
                   color: AppColors.feed,
                   tint: AppColors.feedTint,
-                  onTap: close,
+                                    onTap: () {
+                    close();
+                    _openLogFeed();
+                  },
                 ),
                 QuickActionTile(
                   icon: Icons.vaccines_outlined,

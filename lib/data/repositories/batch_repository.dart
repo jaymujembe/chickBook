@@ -21,7 +21,7 @@ class BatchRepository {
     return rows.map(Batch.fromMap).toList();
   }
 
-    /// Every batch together with its total mortality and birds sold.
+     /// Every batch together with its totals (mortality, birds sold, feed).
   Future<List<BatchSummary>> getSummaries() async {
     final db = await _database.database;
     final rows = await db.rawQuery('''
@@ -29,7 +29,9 @@ class BatchRepository {
         COALESCE((SELECT SUM(m.count) FROM mortality_records m
                   WHERE m.batch_id = b.id), 0) AS mortality_total,
         COALESCE((SELECT SUM(s.birds_sold) FROM sales s
-                  WHERE s.batch_id = b.id), 0) AS sold_total
+                  WHERE s.batch_id = b.id), 0) AS sold_total,
+        COALESCE((SELECT SUM(f.quantity_kg) FROM feed_records f
+                  WHERE f.batch_id = b.id), 0) AS feed_total
       FROM batches b
       ORDER BY b.start_date DESC
     ''');
