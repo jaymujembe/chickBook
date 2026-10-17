@@ -66,9 +66,11 @@ class BatchProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addBatch(Batch batch) async {
-    await _batchRepo.add(batch);
+    /// Saves the batch and returns its new id.
+  Future<int> addBatch(Batch batch) async {
+    final id = await _batchRepo.add(batch);
     await load();
+    return id;
   }
 
   Future<void> recordMortality(MortalityRecord record) async {

@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/batch.dart';
 import '../providers/batch_provider.dart';
+import '../../vaccination/providers/vaccination_provider.dart';
 
 class AddBatchScreen extends StatefulWidget {
   const AddBatchScreen({super.key});
@@ -79,8 +80,16 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
       createdAt: DateTime.now(),
     );
 
-    await context.read<BatchProvider>().addBatch(batch);
+       final batchId = await context.read<BatchProvider>().addBatch(batch);
     if (!mounted) return;
+
+    // Every new batch starts with your usual vaccination program.
+    await context.read<VaccinationProvider>().scheduleProgram(
+          batchId: batchId,
+          startDate: _startDate,
+        );
+    if (!mounted) return;
+
     Navigator.of(context).pop();
   }
 

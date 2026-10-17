@@ -1,0 +1,110 @@
+/// Where a vaccination stands today.
+enum VaccinationStatus { done, overdue, dueToday, upcoming }
+
+/// One step of a vaccination program: which vaccine, and on which day.
+class VaccineStep {
+  final String name;
+  final int day; // days after the chicks arrive (day 0 = arrival day)
+
+  const VaccineStep(this.name, this.day);
+}
+
+/// Your usual program. Every new batch starts with these vaccines,
+/// and each batch's schedule can then be changed on its own.
+class VaccineProgram {
+  static const List<VaccineStep> defaults = [
+    VaccineStep('Gumboro', 10),
+    VaccineStep('Newcastle', 12),
+  ];
+
+  /// The calendar date of a program day, for a batch that arrived on [startDate].
+  static DateTime dateFor(DateTime startDate, int day) {
+    return DateTime(startDate.year, startDate.month, startDate.day + day);
+  }
+}
+
+/// One vaccination planned (and later given) for a batch.
+class VaccinationRecord {
+  final int? id;
+  final int batchId;
+  final String vaccineName;
+  final DateTime scheduledDate;
+  final DateTime? givenDate; // null until it has been given
+  final String? notes;
+
+  const VaccinationRecord({
+    this.id,
+    required this.batchId,
+    required this.vaccineName,
+    required this.scheduledDate,
+    this.givenDate,
+    this.notes,
+  });
+
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  bool get isDone => givenDate != null;
+
+  /// Days from today until it is due. Negative means it is late.
+  int get daysUntilDue =>
+      _dateOnly(scheduledDate).difference(_dateOnly(DateTime.now())).inDays;
+
+  VaccinationStatus get status {
+    if (isDone) return VaccinationStatus.done;
+    final days = daysUntilDue;
+    if (days < 0) return VaccinationStatus.overdue;
+    if (days == 0) return VaccinationStatus.dueToday;
+    return VaccinationStatus.upcoming;
+  }
+
+  /// "Today", "Tomorrow", "In 3 days", "2 days overdue"
+  String get dueLabel {
+    final d = daysUntilDue;
+    if (d == 0) return 'Today';
+    if (d == 1) return 'Tomorrow';
+    if (d > 1) return 'In $d days';
+    if (d == -1) return '1 day overdue';
+    return '${-d} days overdue';
+  }
+
+  VaccinationRecord copyWith({
+    String? vaccineName,
+    DateTime? scheduledDate,
+    DateTime? givenDate,
+    bool clearGivenDate = false,
+    String? notes,
+  }) {
+    return VaccinationRecord(
+      id: id,
+      batchId: batchId,
+      vaccineName: vaccineName ?? this.vaccineName,
+      scheduledDate: scheduledDate ?? this.scheduledDate,
+      givenDate: clearGivenDate ? null : (givenDate ?? this.givenDate),
+      notes: notes ?? this.notes,
+    );
+  }
+
+  Map<String, Object?> toMap() {
+    return {
+      if (id != null) 'id': id,
+      'batch_id': batchId,
+      'vaccine_name': vaccineName,
+      'scheduled_date': scheduledDate.toIso8601String(),
+      'given_date': givenDate?.toIso8601String(),
+      'notes': notes,
+    };
+  }
+
+  factory VaccinationRecord.fromMap(Map<String, Object?> map) {
+    return VaccinationRecord(
+      id: map['id'] as int?,
+      batchId: map['batch_id'] as int,
+      vaccineName: map['vaccine_name'] as String,
+      scheduledDate: DateTime.parse(map['scheduled_date'] as String),
+      givenDate: map['given_date'] == null
+          ? null
+          : DateTime.parse(map['given_date'] as String),
+      notes: map['notes'] as String?,
+    );
+  }
+}

@@ -9,6 +9,8 @@ import '../../../shared/widgets/metric_card.dart';
 import '../../../shared/widgets/pill_chip.dart';
 import '../../batches/providers/batch_provider.dart';
 import '../../batches/screens/add_batch_screen.dart';
+import '../../vaccination/providers/vaccination_provider.dart';
+import '../widgets/tasks_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -40,6 +42,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ? active
         : active.where((s) => s.batch.id == selectedId).toList();
     final totals = FlockTotals.of(shown);
+    final vaccines = context.watch<VaccinationProvider>();
+    final batchById = {for (final b in provider.activeBatches) b.id!: b};
+    final tasks = vaccines.dueTasks(batchById.keys.toSet());
 
     return Scaffold(
       body: SafeArea(
@@ -69,6 +74,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     if (active.isEmpty)
                       const _EmptyHome()
                     else ...[
+                              if (tasks.isNotEmpty)
+                        TasksCard(tasks: tasks, batchById: batchById),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
