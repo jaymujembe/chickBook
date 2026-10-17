@@ -56,7 +56,7 @@ class Batch {
   /// What the chicks cost in total.
   double get chickCost => initialCount * costPerChick;
 
-  Batch copyWith({
+   Batch copyWith({
     int? id,
     String? name,
     String? house,
@@ -64,6 +64,7 @@ class Batch {
     String? supplier,
     DateTime? startDate,
     DateTime? endDate,
+    bool clearEndDate = false,
     int? initialCount,
     double? costPerChick,
     String? status,
@@ -76,7 +77,7 @@ class Batch {
       breed: breed ?? this.breed,
       supplier: supplier ?? this.supplier,
       startDate: startDate ?? this.startDate,
-      endDate: endDate ?? this.endDate,
+      endDate: clearEndDate ? null : (endDate ?? this.endDate),
       initialCount: initialCount ?? this.initialCount,
       costPerChick: costPerChick ?? this.costPerChick,
       status: status ?? this.status,

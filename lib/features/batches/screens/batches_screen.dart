@@ -6,6 +6,7 @@ import '../providers/batch_provider.dart';
 import '../widgets/batch_card.dart';
 import 'add_batch_screen.dart';
 import '../../../shared/widgets/pill_chip.dart';
+import 'batch_detail_screen.dart';
 
 class BatchesScreen extends StatelessWidget {
   const BatchesScreen({super.key});
@@ -13,6 +14,14 @@ class BatchesScreen extends StatelessWidget {
   void _openAddBatch(BuildContext context) {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const AddBatchScreen()));
+  }
+
+    void _openDetails(BuildContext context, int batchId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BatchDetailScreen(batchId: batchId),
+      ),
+    );
   }
 
    Widget _filterChip(
@@ -119,7 +128,23 @@ class BatchesScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
       itemCount: batches.length,
       separatorBuilder: (_, __) => const SizedBox(height: 16),
-      itemBuilder: (_, i) => BatchCard(summary: batches[i]),
+            itemBuilder: (context, i) {
+        final summary = batches[i];
+        return Stack(
+          children: [
+            BatchCard(summary: summary),
+            Positioned.fill(
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => _openDetails(context, summary.batch.id!),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

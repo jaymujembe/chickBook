@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../../../data/models/batch.dart';
 import '../../../data/models/batch_summary.dart';
 import '../../../data/models/feed_record.dart';
@@ -14,9 +15,9 @@ class BatchProvider extends ChangeNotifier {
     BatchRepository? batchRepository,
     MortalityRepository? mortalityRepository,
     FeedRepository? feedRepository,
-  })  : _batchRepo = batchRepository ?? BatchRepository(),
-        _mortalityRepo = mortalityRepository ?? MortalityRepository(),
-        _feedRepo = feedRepository ?? FeedRepository() {
+  }) : _batchRepo = batchRepository ?? BatchRepository(),
+       _mortalityRepo = mortalityRepository ?? MortalityRepository(),
+       _feedRepo = feedRepository ?? FeedRepository() {
     load();
   }
 
@@ -73,6 +74,27 @@ class BatchProvider extends ChangeNotifier {
 
   Future<void> recordFeed(FeedRecord record) async {
     await _feedRepo.add(record);
+    await load();
+  }
+
+  /// Marks a batch as finished, with today as its end date.
+  Future<void> closeBatch(Batch batch) async {
+    await _batchRepo.update(
+      batch.copyWith(status: 'closed', endDate: DateTime.now()),
+    );
+    await load();
+  }
+
+  Future<void> reopenBatch(Batch batch) async {
+    await _batchRepo.update(
+      batch.copyWith(status: 'active', clearEndDate: true),
+    );
+    await load();
+  }
+
+  /// Deletes the batch and all its records.
+  Future<void> deleteBatch(int id) async {
+    await _batchRepo.delete(id);
     await load();
   }
 }
