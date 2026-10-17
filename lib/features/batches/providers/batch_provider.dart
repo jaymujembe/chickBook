@@ -1,41 +1,52 @@
 import 'package:flutter/foundation.dart';
 import '../../../data/models/batch.dart';
+import '../../../data/models/batch_summary.dart';
+import '../../../data/models/mortality_record.dart';
 import '../../../data/repositories/batch_repository.dart';
+import '../../../data/repositories/mortality_repository.dart';
 
 enum BatchFilter { all, active, completed }
 
 class BatchProvider extends ChangeNotifier {
-  BatchProvider({BatchRepository? repository})
-      : _repository = repository ?? BatchRepository() {
+  BatchProvider({
+    BatchRepository? batchRepository,
+    MortalityRepository? mortalityRepository,
+  })  : _batchRepo = batchRepository ?? BatchRepository(),
+        _mortalityRepo = mortalityRepository ?? MortalityRepository() {
     load();
   }
 
-  final BatchRepository _repository;
+  final BatchRepository _batchRepo;
+  final MortalityRepository _mortalityRepo;
 
-  List<Batch> _batches = [];
+  List<BatchSummary> _summaries = [];
   bool _loading = true;
   BatchFilter _filter = BatchFilter.active;
 
-  List<Batch> get all => _batches;
+  List<BatchSummary> get all => _summaries;
   bool get loading => _loading;
   BatchFilter get filter => _filter;
 
-  int get activeCount => _batches.where((b) => b.isActive).length;
-  int get completedCount => _batches.length - activeCount;
+  /// Batches that are still running (used by the record forms).
+  List<Batch> get activeBatches =>
+      _summaries.where((s) => s.batch.isActive).map((s) => s.batch).toList();
 
-  List<Batch> get visible {
+  int get activeCount => _summaries.where((s) => s.batch.isActive).length;
+  int get completedCount => _summaries.length - activeCount;
+
+  List<BatchSummary> get visible {
     switch (_filter) {
       case BatchFilter.all:
-        return _batches;
+        return _summaries;
       case BatchFilter.active:
-        return _batches.where((b) => b.isActive).toList();
+        return _summaries.where((s) => s.batch.isActive).toList();
       case BatchFilter.completed:
-        return _batches.where((b) => !b.isActive).toList();
+        return _summaries.where((s) => !s.batch.isActive).toList();
     }
   }
 
   Future<void> load() async {
-    _batches = await _repository.getAll();
+    _summaries = await _batchRepo.getSummaries();
     _loading = false;
     notifyListeners();
   }
@@ -46,7 +57,12 @@ class BatchProvider extends ChangeNotifier {
   }
 
   Future<void> addBatch(Batch batch) async {
-    await _repository.add(batch);
+    await _batchRepo.add(batch);
+    await load();
+  }
+
+  Future<void> recordMortality(MortalityRecord record) async {
+    await _mortalityRepo.add(record);
     await load();
   }
 }

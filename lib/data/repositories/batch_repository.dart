@@ -1,3 +1,4 @@
+import '../models/batch_summary.dart';
 import '../database/app_database.dart';
 import '../models/batch.dart';
 
@@ -18,6 +19,21 @@ class BatchRepository {
     final db = await _database.database;
     final rows = await db.query('batches', orderBy: 'start_date DESC');
     return rows.map(Batch.fromMap).toList();
+  }
+
+    /// Every batch together with its total mortality and birds sold.
+  Future<List<BatchSummary>> getSummaries() async {
+    final db = await _database.database;
+    final rows = await db.rawQuery('''
+      SELECT b.*,
+        COALESCE((SELECT SUM(m.count) FROM mortality_records m
+                  WHERE m.batch_id = b.id), 0) AS mortality_total,
+        COALESCE((SELECT SUM(s.birds_sold) FROM sales s
+                  WHERE s.batch_id = b.id), 0) AS sold_total
+      FROM batches b
+      ORDER BY b.start_date DESC
+    ''');
+    return rows.map(BatchSummary.fromMap).toList();
   }
 
   Future<List<Batch>> getActive() async {

@@ -7,6 +7,7 @@ import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/more/screens/more_screen.dart';
 import 'app_bottom_nav.dart';
 import 'quick_action_tile.dart';
+import '../../features/batches/screens/record_mortality_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -24,6 +25,12 @@ class _MainShellState extends State<MainShell> {
     AnalyticsScreen(),
     MoreScreen(),
   ];
+
+    void _openMortality() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const RecordMortalityScreen()),
+    );
+  }
 
   void _openQuickLog() {
     showModalBottomSheet<void>(
@@ -55,7 +62,10 @@ class _MainShellState extends State<MainShell> {
                   label: 'Record mortality',
                   color: AppColors.mortality,
                   tint: AppColors.mortalityTint,
-                  onTap: close,
+                                   onTap: () {
+                    close();
+                    _openMortality();
+                  },
                 ),
                 QuickActionTile(
                   icon: Icons.grain,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../../core/theme/app_colors.dart';
 import '../providers/batch_provider.dart';
 import '../widgets/batch_card.dart';
@@ -9,9 +10,8 @@ class BatchesScreen extends StatelessWidget {
   const BatchesScreen({super.key});
 
   void _openAddBatch(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AddBatchScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const AddBatchScreen()));
   }
 
   Widget _filterChip(
@@ -32,9 +32,9 @@ class BatchesScreen extends StatelessWidget {
       selectedColor: AppColors.primary,
       side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
       labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: selected ? Colors.white : AppColors.slateText,
-            fontWeight: FontWeight.w600,
-          ),
+        color: selected ? Colors.white : AppColors.slateText,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 
@@ -129,7 +129,7 @@ class BatchesScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
       itemCount: batches.length,
       separatorBuilder: (_, __) => const SizedBox(height: 16),
-      itemBuilder: (_, i) => BatchCard(batch: batches[i]),
+      itemBuilder: (_, i) => BatchCard(summary: batches[i]),
     );
   }
 }

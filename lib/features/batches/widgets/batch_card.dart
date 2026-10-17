@@ -1,3 +1,4 @@
+import '../../../data/models/batch_summary.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -6,12 +7,13 @@ import '../../../data/models/batch.dart';
 import '../../../shared/widgets/status_chip.dart';
 
 class BatchCard extends StatelessWidget {
-  const BatchCard({super.key, required this.batch});
+  const BatchCard({super.key, required this.summary});
 
-  final Batch batch;
+  final BatchSummary summary;
 
   @override
   Widget build(BuildContext context) {
+    final batch = summary.batch;
     final text = Theme.of(context).textTheme;
     final active = batch.isActive;
     final details = [
@@ -82,7 +84,7 @@ class BatchCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          _StatsPanel(batch: batch),
+          _StatsPanel(summary: summary),
           const SizedBox(height: 16),
           if (active)
             _CycleProgress(batch: batch)
@@ -135,12 +137,15 @@ class _AgeBadge extends StatelessWidget {
 }
 
 class _StatsPanel extends StatelessWidget {
-  const _StatsPanel({required this.batch});
+  const _StatsPanel({required this.summary});
 
-  final Batch batch;
+  final BatchSummary summary;
 
   @override
   Widget build(BuildContext context) {
+    final batch = summary.batch;
+    final hasLosses = summary.mortality > 0;
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
@@ -153,15 +158,18 @@ class _StatsPanel extends StatelessWidget {
           children: [
             Expanded(
               child: _Stat(
-                label: 'Placed',
-                value: formatNumber(batch.initialCount),
+                label: 'Live',
+                value: formatNumber(summary.liveBirds),
+                caption: '${formatNumber(batch.initialCount)} placed',
               ),
             ),
             const VerticalDivider(width: 1),
             Expanded(
               child: _Stat(
-                label: 'Started',
-                value: formatShortDate(batch.startDate),
+                label: 'Mortality',
+                value: formatNumber(summary.mortality),
+                valueColor: hasLosses ? AppColors.redText : null,
+                caption: '${summary.mortalityPercent.toStringAsFixed(1)}%',
               ),
             ),
             const VerticalDivider(width: 1),
@@ -169,6 +177,7 @@ class _StatsPanel extends StatelessWidget {
               child: _Stat(
                 label: 'Chick cost',
                 value: formatMoney(batch.chickCost),
+                caption: 'total',
               ),
             ),
           ],
@@ -179,10 +188,17 @@ class _StatsPanel extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
+  const _Stat({
+    required this.label,
+    required this.value,
+    this.caption,
+    this.valueColor,
+  });
 
   final String label;
   final String value;
+  final String? caption;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -195,8 +211,21 @@ class _Stat extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           value,
-          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          style: text.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: valueColor,
+          ),
         ),
+        if (caption != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            caption!,
+            style: text.bodySmall?.copyWith(
+              fontSize: 11,
+              color: valueColor ?? AppColors.mutedText,
+            ),
+          ),
+        ],
       ],
     );
   }
