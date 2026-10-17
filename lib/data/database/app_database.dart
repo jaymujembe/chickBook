@@ -1,0 +1,120 @@
+import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
+
+/// Opens the on-phone SQLite database and creates all tables.
+/// Dates are stored as text (ISO format), money as numbers.
+class AppDatabase {
+  AppDatabase._();
+  static final AppDatabase instance = AppDatabase._();
+
+  static const _dbName = 'chickbook.db';
+  static const _dbVersion = 1;
+
+  Future<Database>? _opening;
+
+  /// Use `await AppDatabase.instance.database` anywhere you need the database.
+  Future<Database> get database => _opening ??= _open();
+
+  Future<Database> _open() async {
+    final dbFolder = await getDatabasesPath();
+    final path = join(dbFolder, _dbName);
+
+    return openDatabase(
+      path,
+      version: _dbVersion,
+      onConfigure: (db) async {
+        // Makes deleting a batch also delete its records
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+      onCreate: _onCreate,
+    );
+  }
+
+  Future<void> _onCreate(Database db, int version) async {
+    await db.execute('''
+      CREATE TABLE batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        house TEXT,
+        breed TEXT,
+        supplier TEXT,
+        start_date TEXT NOT NULL,
+        end_date TEXT,
+        initial_count INTEGER NOT NULL,
+        cost_per_chick REAL NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'active',
+        notes TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE mortality_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'death',
+        cause TEXT,
+        notes TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE feed_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        feed_type TEXT NOT NULL,
+        quantity_kg REAL NOT NULL,
+        cost REAL,
+        notes TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE vaccinations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+        vaccine_name TEXT NOT NULL,
+        scheduled_date TEXT NOT NULL,
+        given_date TEXT,
+        notes TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        category TEXT NOT NULL,
+        amount REAL NOT NULL,
+        description TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        birds_sold INTEGER NOT NULL,
+        total_amount REAL NOT NULL,
+        buyer TEXT,
+        notes TEXT
+      )
+    ''');
+
+    // Indexes make "show me everything for this batch" fast
+    for (final table in [
+      'mortality_records',
+      'feed_records',
+      'vaccinations',
+      'expenses',
+      'sales',
+    ]) {
+      await db.execute('CREATE INDEX idx_${table}_batch ON $table(batch_id)');
+    }
+  }
+}
