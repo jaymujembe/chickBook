@@ -9,6 +9,7 @@ import 'app_bottom_nav.dart';
 import 'quick_action_tile.dart';
 import '../../features/batches/screens/record_mortality_screen.dart';
 import '../../features/batches/screens/log_feed_screen.dart';
+import '../../features/batches/screens/add_expense_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -36,6 +37,12 @@ class _MainShellState extends State<MainShell> {
     void _openLogFeed() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const LogFeedScreen()),
+    );
+  }
+
+    void _openAddExpense() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AddExpenseScreen()),
     );
   }
 
@@ -96,7 +103,10 @@ class _MainShellState extends State<MainShell> {
                   label: 'Add expense',
                   color: AppColors.money,
                   tint: AppColors.moneyTint,
-                  onTap: close,
+                                    onTap: () {
+                    close();
+                    _openAddExpense();
+                  },
                 ),
                 QuickActionTile(
                   icon: Icons.sell_outlined,

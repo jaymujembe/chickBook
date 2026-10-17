@@ -117,6 +117,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ],
                       ),
+                                            Row(
+                        spacing: 12,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: MetricCard(
+                              icon: Icons.payments_outlined,
+                              color: AppColors.money,
+                              tint: AppColors.moneyTint,
+                              label: 'Total costs',
+                              value: formatMoney(totals.totalCost),
+                              caption: 'chicks + other costs',
+                            ),
+                          ),
+                          Expanded(
+                            child: MetricCard(
+                              icon: Icons.calculate_outlined,
+                              color: AppColors.primary,
+                              tint: AppColors.greenTint,
+                              label: 'Cost per live bird',
+                              value: totals.liveBirds > 0
+                                  ? formatMoney(totals.costPerLiveBird)
+                                  : '-',
+                              caption: 'so far',
+                            ),
+                          ),
+                        ],
+                      ),
                       _HarvestCard(summaries: shown),
                     ],
                   ],
