@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/expense.dart';
@@ -58,7 +57,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
     setState(() => _saving = true);
 
-    final amount = double.parse(_amount.text.trim());
+    final amount = parseDecimal(_amount.text)!;
     final expense = Expense(
       batchId: _batchId!,
       date: _date,
@@ -143,12 +142,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   controller: _amount,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                  ],
+                      inputFormatters: decimalInputFormatters,
                   decoration: const InputDecoration(labelText: 'Amount (ZMW)'),
                   validator: (v) {
-                    final n = double.tryParse((v ?? '').trim());
+                    final n = parseDecimal(v ?? '');
                     if (n == null || n <= 0) return 'Enter the amount spent';
                     return null;
                   },

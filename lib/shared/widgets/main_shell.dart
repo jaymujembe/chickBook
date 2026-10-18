@@ -10,6 +10,7 @@ import 'quick_action_tile.dart';
 import '../../features/batches/screens/record_mortality_screen.dart';
 import '../../features/batches/screens/log_feed_screen.dart';
 import '../../features/batches/screens/add_expense_screen.dart';
+import '../../features/vaccination/screens/vaccination_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -43,6 +44,12 @@ class _MainShellState extends State<MainShell> {
     void _openAddExpense() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const AddExpenseScreen()),
+    );
+  }
+
+    void _openVaccination() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const VaccinationScreen()),
     );
   }
 
@@ -96,7 +103,10 @@ class _MainShellState extends State<MainShell> {
                   label: 'Record vaccination',
                   color: AppColors.vaccine,
                   tint: AppColors.vaccineTint,
-                  onTap: close,
+                  onTap: () {
+                    close();
+                    _openVaccination();
+                  },
                 ),
                 QuickActionTile(
                   icon: Icons.payments_outlined,

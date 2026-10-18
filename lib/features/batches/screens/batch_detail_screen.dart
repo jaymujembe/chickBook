@@ -9,6 +9,7 @@ import '../../../data/models/mortality_record.dart';
 import '../providers/batch_detail_provider.dart';
 import '../providers/batch_provider.dart';
 import '../widgets/batch_card.dart';
+import '../../vaccination/screens/vaccination_screen.dart';
 
 class BatchDetailScreen extends StatelessWidget {
   const BatchDetailScreen({super.key, required this.batchId});
@@ -223,6 +224,15 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
                     setState(() => _showFeed = s.first),
               ),
               _recordList(detail),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => VaccinationScreen(batchId: batch.id),
+                  ),
+                ),
+                icon: const Icon(Icons.vaccines_outlined),
+                label: const Text('Vaccination schedule'),
+              ),
               const SizedBox(height: 8),
               Text('Manage batch', style: text.titleMedium),
               OutlinedButton.icon(

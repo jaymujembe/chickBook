@@ -74,6 +74,11 @@ class BatchCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(details, style: text.bodySmall),
                     ],
+                    const SizedBox(height: 2),
+                    Text(
+                      'Arrived ${formatDate(batch.startDate)}',
+                      style: text.bodySmall,
+                    ),
                   ],
                 ),
               ),

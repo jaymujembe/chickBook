@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/batch.dart';
-import '../providers/batch_provider.dart';
+import '../../../shared/widgets/date_field.dart';
 import '../../vaccination/providers/vaccination_provider.dart';
+import '../../vaccination/widgets/vaccine_plan_card.dart';
+import '../../../data/models/vaccination_record.dart';
+import '../providers/batch_provider.dart';
 
 class AddBatchScreen extends StatefulWidget {
   const AddBatchScreen({super.key});
@@ -25,6 +27,7 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
   final _notes = TextEditingController();
 
   DateTime _startDate = DateTime.now();
+  late final VaccinePlan _plan;
   bool _saving = false;
 
   @override
@@ -35,6 +38,7 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
     _name = TextEditingController(
       text: 'Batch #${next.toString().padLeft(3, '0')}',
     );
+    _plan = VaccinePlan(_startDate);
   }
 
   @override
@@ -54,16 +58,6 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
     return t.isEmpty ? null : t;
   }
 
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _startDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
-    );
-    if (picked != null) setState(() => _startDate = picked);
-  }
-
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -75,19 +69,16 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
       supplier: _clean(_supplier.text),
       startDate: _startDate,
       initialCount: int.parse(_count.text.trim()),
-      costPerChick: double.tryParse(_cost.text.trim()) ?? 0,
+      costPerChick: parseDecimal(_cost.text) ?? 0,
       notes: _clean(_notes.text),
       createdAt: DateTime.now(),
     );
 
-       final batchId = await context.read<BatchProvider>().addBatch(batch);
+    final batchId = await context.read<BatchProvider>().addBatch(batch);
     if (!mounted) return;
 
-    // Every new batch starts with your usual vaccination program.
-    await context.read<VaccinationProvider>().scheduleProgram(
-          batchId: batchId,
-          startDate: _startDate,
-        );
+    // Save the vaccination dates exactly as shown on this screen.
+    await context.read<VaccinationProvider>().addAll(_plan.toRecords(batchId));
     if (!mounted) return;
 
     Navigator.of(context).pop();
@@ -138,19 +129,14 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
                     hintText: 'Optional',
                   ),
                 ),
-                InkWell(
-                  onTap: _pickDate,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusInput),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Start date (day the chicks arrived)',
-                      suffixIcon: Icon(Icons.calendar_today_outlined, size: 20),
-                    ),
-                    child: Text(
-                      formatDate(_startDate),
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ),
+                DateField(
+                  date: _startDate,
+                  label: 'Arrival date (day the chicks arrived)',
+                  lastDate: DateTime.now().add(const Duration(days: 30)),
+                  onChanged: (d) => setState(() {
+                    _startDate = d;
+                    _plan.setStartDate(d);
+                  }),
                 ),
                 TextFormField(
                   controller: _count,
@@ -171,14 +157,15 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
                   controller: _cost,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: decimalInputFormatters,
                   decoration: const InputDecoration(
-                    labelText: 'Cost per chick (K)',
-                    hintText: 'Optional',
+                    labelText: 'Price per chick (ZMW)',
+                    hintText: 'Optional, e.g. 18.50',
                   ),
                   validator: (v) {
                     final t = (v ?? '').trim();
                     if (t.isEmpty) return null;
-                    final n = double.tryParse(t);
+                    final n = parseDecimal(t);
                     if (n == null || n < 0) return 'Enter a valid amount';
                     return null;
                   },
@@ -191,6 +178,10 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
                     labelText: 'Notes',
                     hintText: 'Optional',
                   ),
+                ),
+                VaccinePlanCard(
+                  plan: _plan,
+                  onChanged: () => setState(() {}),
                 ),
                 const SizedBox(height: 8),
                 ElevatedButton(

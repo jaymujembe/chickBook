@@ -106,5 +106,50 @@ class VaccinationRecord {
           : DateTime.parse(map['given_date'] as String),
       notes: map['notes'] as String?,
     );
+  
+  }
+}
+
+/// Your usual vaccines for a batch that is being set up, with dates worked
+/// out from the arrival date. Any date can be changed by hand.
+class VaccinePlan {
+  VaccinePlan(this.startDate);
+
+  DateTime startDate;
+  final Map<int, DateTime> _changed = {};
+
+  int get length => VaccineProgram.defaults.length;
+
+  String nameAt(int i) => VaccineProgram.defaults[i].name;
+
+  DateTime dateAt(int i) =>
+      _changed[i] ??
+      VaccineProgram.dateFor(startDate, VaccineProgram.defaults[i].day);
+
+  /// Which day of the batch's life step [i] falls on (day 0 = arrival).
+  int dayAt(int i) {
+    DateTime d(DateTime x) => DateTime(x.year, x.month, x.day);
+    return d(dateAt(i)).difference(d(startDate)).inDays;
+  }
+
+  void reschedule(int i, DateTime date) {
+    _changed[i] = DateTime(date.year, date.month, date.day);
+  }
+
+  /// The arrival date changed, so the dates follow it again.
+  void setStartDate(DateTime date) {
+    startDate = date;
+    _changed.clear();
+  }
+
+  List<VaccinationRecord> toRecords(int batchId) {
+    return [
+      for (var i = 0; i < length; i++)
+        VaccinationRecord(
+          batchId: batchId,
+          vaccineName: nameAt(i),
+          scheduledDate: dateAt(i),
+        ),
+    ];
   }
 }

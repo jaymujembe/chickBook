@@ -41,14 +41,11 @@ class VaccinationProvider extends ChangeNotifier {
     required int batchId,
     required DateTime startDate,
   }) async {
-    final records = [
-      for (final step in VaccineProgram.defaults)
-        VaccinationRecord(
-          batchId: batchId,
-          vaccineName: step.name,
-          scheduledDate: VaccineProgram.dateFor(startDate, step.day),
-        ),
-    ];
+    await addAll(VaccinePlan(startDate).toRecords(batchId));
+  }
+
+  /// Saves several vaccinations at once.
+  Future<void> addAll(List<VaccinationRecord> records) async {
     await _repo.addAll(records);
     await load();
   }

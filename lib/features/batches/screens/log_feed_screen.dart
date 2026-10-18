@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -74,7 +73,7 @@ class _LogFeedScreenState extends State<LogFeedScreen> {
 
     setState(() => _saving = true);
 
-    final bags = double.parse(_bags.text.trim());
+    final bags = parseDecimal(_bags.text)!;
     final record = FeedRecord(
       batchId: _batchId!,
       date: _date,
@@ -102,7 +101,7 @@ class _LogFeedScreenState extends State<LogFeedScreen> {
     final text = Theme.of(context).textTheme;
     final provider = context.watch<BatchProvider>();
     final active = provider.all.where((s) => s.batch.isActive).toList();
-    final bagsValue = double.tryParse(_bags.text.trim());
+    final bagsValue = parseDecimal(_bags.text);
 
     if (active.isEmpty) {
       return Scaffold(
@@ -198,9 +197,7 @@ class _LogFeedScreenState extends State<LogFeedScreen> {
                   controller: _bags,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                  ],
+                  inputFormatters: decimalInputFormatters,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     labelText: 'Bags of feed',
@@ -209,7 +206,7 @@ class _LogFeedScreenState extends State<LogFeedScreen> {
                         : '= ${formatNumber(bagsValue * FeedRecord.bagKg)} kg',
                   ),
                   validator: (v) {
-                    final n = double.tryParse((v ?? '').trim());
+                    final n = parseDecimal(v ?? '');
                     if (n == null || n <= 0) return 'Enter how many bags';
                     return null;
                   },
