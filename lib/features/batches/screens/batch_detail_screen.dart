@@ -13,6 +13,7 @@ import '../../vaccination/screens/vaccination_screen.dart';
 import '../providers/batch_detail_provider.dart';
 import '../providers/batch_provider.dart';
 import '../widgets/batch_card.dart';
+import '../../more/providers/settings_provider.dart';
 
 class BatchDetailScreen extends StatelessWidget {
   const BatchDetailScreen({super.key, required this.batchId});
@@ -318,10 +319,11 @@ class _MoneyCardState extends State<_MoneyCard> {
   @override
   void initState() {
     super.initState();
-    // Start from the average price you have really been paid, if any.
-    final average = widget.summary.averageSalePrice;
+    // Start from the price you saved on Home, or the average you were paid.
+    final saved = context.read<SettingsProvider>().expectedPrice;
+    final start = saved ?? widget.summary.averageSalePrice;
     _price = TextEditingController(
-      text: average == null ? '' : _plain(average),
+      text: start == null ? '' : _plain(start),
     );
   }
 
@@ -418,6 +420,11 @@ class _MoneyCardState extends State<_MoneyCard> {
                     'Use my average sale price (${formatMoney(average)})',
                   ),
                 ),
+              ),
+              if (summary.breakEvenPricePerBird != null)
+              _MoneyRow(
+                label: 'Break-even price per bird',
+                value: formatMoney(summary.breakEvenPricePerBird!),
               ),
             const SizedBox(height: 8),
             if (price == null || price <= 0)

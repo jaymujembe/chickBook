@@ -11,6 +11,7 @@ import '../../batches/providers/batch_provider.dart';
 import '../../batches/screens/add_batch_screen.dart';
 import '../../vaccination/providers/vaccination_provider.dart';
 import '../widgets/tasks_card.dart';
+import '../../more/providers/settings_provider.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -45,6 +46,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final vaccines = context.watch<VaccinationProvider>();
     final batchById = {for (final b in provider.activeBatches) b.id!: b};
     final tasks = vaccines.dueTasks(batchById.keys.toSet());
+    final settings = context.watch<SettingsProvider>();
 
     return Scaffold(
       body: SafeArea(
@@ -191,7 +193,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ],
                       ),
 
-                      if (totals.liveBirds > 0) _EstimateCard(totals: totals),
+                      if (totals.liveBirds > 0)
+                        _EstimateCard(
+                          totals: totals,
+                          expectedPrice: settings.expectedPrice,
+                          onPriceChanged: settings.setExpectedPrice,
+                        ),
                       _HarvestCard(summaries: shown),
                     ],
                   ],
@@ -482,104 +489,215 @@ class _EmptyHome extends StatelessWidget {
   }
 }
 
-/// Profit if every bird still alive were sold at your average price so far.
-class _EstimateCard extends StatelessWidget {
-  const _EstimateCard({required this.totals});
+/// Estimated profit if every bird still alive were sold at one price, plus
+/// the break-even price. The price you type here is saved.
+class _EstimateCard extends StatefulWidget {
+  const _EstimateCard({
+    required this.totals,
+    required this.expectedPrice,
+    required this.onPriceChanged,
+  });
 
   final FlockTotals totals;
+
+  /// The selling price saved in settings (null if you have not set one).
+  final double? expectedPrice;
+
+  final ValueChanged<double?> onPriceChanged;
+
+  @override
+  State<_EstimateCard> createState() => _EstimateCardState();
+}
+
+class _EstimateCardState extends State<_EstimateCard> {
+  late final TextEditingController _price;
+
+  /// 90.0 -> "90", 93.333 -> "93.33"
+  String _plain(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = widget.expectedPrice;
+    _price = TextEditingController(text: saved == null ? '' : _plain(saved));
+  }
+
+  @override
+  void didUpdateWidget(_EstimateCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The saved price finished loading, or was changed somewhere else.
+    final typed = parseDecimal(_price.text);
+    final saved = widget.expectedPrice;
+    if (saved != oldWidget.expectedPrice && saved != typed) {
+      _price.text = saved == null ? '' : _plain(saved);
+    }
+  }
+
+  @override
+  void dispose() {
+    _price.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    final price = parseDecimal(value);
+    widget.onPriceChanged(price != null && price > 0 ? price : null);
+  }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final totals = widget.totals;
     final average = totals.averageSalePrice;
+    final typed = parseDecimal(_price.text);
+    final usingTyped = typed != null && typed > 0;
+    final price = usingTyped ? typed : average;
+    final estimate = price == null ? null : totals.estimatedProfitAt(price);
+    final breakEven = totals.breakEvenPricePerBird;
 
-    final decoration = BoxDecoration(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
-      border: Border.all(color: AppColors.border),
-      boxShadow: AppTheme.cardShadow,
-    );
-
-    // Nothing sold yet, so there is no price to base an estimate on.
-    if (average == null) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: decoration,
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.chipBackground,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.lightbulb_outline,
-                color: AppColors.mutedText,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Record a sale to see your estimated profit if all the birds '
-                'sell at the same price. Or open a batch and try any price.',
-                style: text.bodySmall,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final estimate = totals.estimatedProfitAt(average);
-    final inProfit = estimate >= 0;
-    final color = inProfit ? AppColors.primary : AppColors.redText;
+    final inProfit = (estimate ?? 0) >= 0;
+    final color = estimate == null
+        ? AppColors.mutedText
+        : (inProfit ? AppColors.primary : AppColors.redText);
+    final tint = estimate == null
+        ? AppColors.chipBackground
+        : (inProfit ? AppColors.greenTint : AppColors.redTint);
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: decoration,
-      child: Row(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: inProfit ? AppColors.greenTint : AppColors.redTint,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              inProfit ? Icons.trending_up : Icons.trending_down,
-              color: color,
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: tint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  estimate == null
+                      ? Icons.lightbulb_outline
+                      : (inProfit ? Icons.trending_up : Icons.trending_down),
+                  color: color,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      inProfit
+                          ? 'ESTIMATED PROFIT IF ALL SOLD'
+                          : 'ESTIMATED LOSS IF ALL SOLD',
+                      style: text.labelSmall?.copyWith(
+                        color: AppColors.mutedText,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      estimate == null
+                          ? '-'
+                          : '${inProfit ? '+' : '-'}'
+                              '${formatMoney(estimate.abs())}',
+                      style: AppTheme.statMetric.copyWith(color: color),
+                    ),
+                    Text(
+                      price == null
+                          ? 'Type your selling price below to see it'
+                          : '${formatNumber(totals.liveBirds)} birds left at '
+                              '${formatMoney(price)} each'
+                              '${usingTyped ? '' : ' (your average so far)'}',
+                      style: text.bodySmall?.copyWith(fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _price,
+            keyboardType:
+                const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: decimalInputFormatters,
+            onChanged: _onChanged,
+            decoration: InputDecoration(
+              labelText: 'Selling price per bird (ZMW)',
+              hintText: average == null ? 'e.g. 90' : _plain(average),
+              helperText: 'Saved. You can change it any time.',
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          if (average != null && usingTyped)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () {
+                  _price.clear();
+                  widget.onPriceChanged(null);
+                },
+                icon: const Icon(Icons.history, size: 18),
+                label: Text(
+                  'Use my average sale price (${formatMoney(average)})',
+                ),
+              ),
+            ),
+          if (breakEven != null) ...[
+            const Divider(height: 28),
+            Row(
               children: [
-                Text(
-                  inProfit
-                      ? 'ESTIMATED PROFIT IF ALL SOLD'
-                      : 'ESTIMATED LOSS IF ALL SOLD',
-                  style: text.labelSmall?.copyWith(
-                    color: AppColors.mutedText,
-                    letterSpacing: 0.8,
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.amberTint,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.flag_outlined,
+                    color: AppColors.amberDark,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${inProfit ? '+' : '-'}${formatMoney(estimate.abs())}',
-                  style: AppTheme.statMetric.copyWith(color: color),
-                ),
-                Text(
-                  '${formatNumber(totals.liveBirds)} birds left at '
-                  '${formatMoney(average)} each (your average so far)',
-                  style: text.bodySmall?.copyWith(fontSize: 11),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'BREAK-EVEN PRICE',
+                        style: text.labelSmall?.copyWith(
+                          color: AppColors.mutedText,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        formatMoney(breakEven),
+                        style: AppTheme.statMetric,
+                      ),
+                      Text(
+                        breakEven == 0
+                            ? 'Your costs are already covered'
+                            : 'per remaining bird to cover all your costs',
+                        style: text.bodySmall?.copyWith(fontSize: 11),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
+          ],
         ],
       ),
     );

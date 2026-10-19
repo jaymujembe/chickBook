@@ -42,6 +42,14 @@ class BatchSummary {
   double estimatedProfitAt(double pricePerBird) =>
       profit + liveBirds * pricePerBird;
 
+  /// The price per remaining bird at which profit is exactly zero.
+  /// Null if no birds are left. Zero if the costs are already covered.
+  double? get breakEvenPricePerBird {
+    if (liveBirds <= 0) return null;
+    final needed = (totalCost - revenue) / liveBirds;
+    return needed < 0 ? 0.0 : needed;
+  }
+
   factory BatchSummary.fromMap(Map<String, Object?> map) {
     return BatchSummary(
       batch: Batch.fromMap(map),
@@ -121,4 +129,12 @@ class FlockTotals {
   /// Profit if every bird still alive were sold at [pricePerBird].
   double estimatedProfitAt(double pricePerBird) =>
       profit + liveBirds * pricePerBird;
+
+  /// The price per remaining bird at which profit is exactly zero.
+  /// Null if no birds are left. Zero if the costs are already covered.
+  double? get breakEvenPricePerBird {
+    if (liveBirds <= 0) return null;
+    final needed = (totalCost - revenue) / liveBirds;
+    return needed < 0 ? 0.0 : needed;
+  }
 }

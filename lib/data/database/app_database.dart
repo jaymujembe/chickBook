@@ -8,7 +8,10 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const _dbName = 'chickbook.db';
-  static const _dbVersion = 1;
+
+  /// Go up by one every time the table design changes.
+  /// 1 = first version, 2 = added the settings table.
+  static const _dbVersion = 2;
 
   Future<Database>? _opening;
 
@@ -27,9 +30,11 @@ class AppDatabase {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
+  /// Runs on a brand new phone install.
   Future<void> _onCreate(Database db, int version) async {
     await db.execute('''
       CREATE TABLE batches (
@@ -116,5 +121,24 @@ class AppDatabase {
     ]) {
       await db.execute('CREATE INDEX idx_${table}_batch ON $table(batch_id)');
     }
+
+    await _createSettingsTable(db);
+  }
+
+  /// Runs when an older database is opened by a newer version of the app.
+  /// Your records are kept; we only add what is new.
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createSettingsTable(db);
+    }
+  }
+
+  Future<void> _createSettingsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS settings (
+        name TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
   }
 }
