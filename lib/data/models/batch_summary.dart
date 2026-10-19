@@ -9,6 +9,7 @@ class BatchSummary {
   final int sold; // birds sold so far
   final double feedKg; // feed given so far
   final double expenses; // money spent, not counting the chicks
+  final double revenue; // money received from sales
 
   const BatchSummary({
     required this.batch,
@@ -16,6 +17,7 @@ class BatchSummary {
     this.sold = 0,
     this.feedKg = 0,
     this.expenses = 0,
+    this.revenue = 0,
   });
 
   /// Birds still in the house.
@@ -30,6 +32,9 @@ class BatchSummary {
   /// The chicks plus everything else spent on this batch.
   double get totalCost => batch.chickCost + expenses;
 
+  /// Money in, minus money out.
+  double get profit => revenue - totalCost;
+
   factory BatchSummary.fromMap(Map<String, Object?> map) {
     return BatchSummary(
       batch: Batch.fromMap(map),
@@ -37,6 +42,7 @@ class BatchSummary {
       sold: (map['sold_total'] as num?)?.toInt() ?? 0,
       feedKg: (map['feed_total'] as num?)?.toDouble() ?? 0.0,
       expenses: (map['expense_total'] as num?)?.toDouble() ?? 0.0,
+      revenue: (map['revenue_total'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }
@@ -46,36 +52,46 @@ class FlockTotals {
   final int placed;
   final int mortality;
   final int liveBirds;
+  final int sold;
   final double feedKg;
   final double totalCost;
+  final double revenue;
 
   const FlockTotals({
     required this.placed,
     required this.mortality,
     required this.liveBirds,
+    required this.sold,
     required this.feedKg,
     required this.totalCost,
+    required this.revenue,
   });
 
   factory FlockTotals.of(List<BatchSummary> summaries) {
     var placed = 0;
     var mortality = 0;
     var live = 0;
+    var sold = 0;
     var feed = 0.0;
     var cost = 0.0;
+    var revenue = 0.0;
     for (final s in summaries) {
       placed += s.batch.initialCount;
       mortality += s.mortality;
       live += s.liveBirds;
+      sold += s.sold;
       feed += s.feedKg;
       cost += s.totalCost;
+      revenue += s.revenue;
     }
     return FlockTotals(
       placed: placed,
       mortality: mortality,
       liveBirds: live,
+      sold: sold,
       feedKg: feed,
       totalCost: cost,
+      revenue: revenue,
     );
   }
 
@@ -88,4 +104,7 @@ class FlockTotals {
 
   /// What each bird in the house has cost so far.
   double get costPerLiveBird => liveBirds <= 0 ? 0.0 : totalCost / liveBirds;
+
+  /// Money in, minus money out.
+  double get profit => revenue - totalCost;
 }

@@ -11,6 +11,7 @@ import '../../features/batches/screens/record_mortality_screen.dart';
 import '../../features/batches/screens/log_feed_screen.dart';
 import '../../features/batches/screens/add_expense_screen.dart';
 import '../../features/vaccination/screens/vaccination_screen.dart';
+import '../../features/batches/screens/add_sale_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -50,6 +51,12 @@ class _MainShellState extends State<MainShell> {
     void _openVaccination() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const VaccinationScreen()),
+    );
+  }
+
+    void _openAddSale() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AddSaleScreen()),
     );
   }
 
@@ -123,7 +130,10 @@ class _MainShellState extends State<MainShell> {
                   label: 'Record sale',
                   color: AppColors.primary,
                   tint: AppColors.greenTint,
-                  onTap: close,
+                  onTap: () {
+                    close();
+                    _openAddSale();
+                  },
                 ),
               ],
             ),

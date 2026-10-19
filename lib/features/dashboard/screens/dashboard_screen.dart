@@ -152,6 +152,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ],
                       ),
+
+                                            Row(
+                        spacing: 12,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: MetricCard(
+                              icon: Icons.sell_outlined,
+                              color: AppColors.primary,
+                              tint: AppColors.greenTint,
+                              label: 'Sales income',
+                              value: formatMoney(totals.revenue),
+                              caption:
+                                  '${formatNumber(totals.sold)} birds sold',
+                            ),
+                          ),
+                          Expanded(
+                            child: MetricCard(
+                              icon: totals.profit >= 0
+                                  ? Icons.trending_up
+                                  : Icons.trending_down,
+                              color: totals.profit >= 0
+                                  ? AppColors.primary
+                                  : AppColors.redText,
+                              tint: totals.profit >= 0
+                                  ? AppColors.greenTint
+                                  : AppColors.redTint,
+                              label: 'Profit / loss',
+                              value:
+                                  '${totals.profit < 0 ? '-' : '+'}${formatMoney(totals.profit.abs())}',
+                              caption: 'income minus costs so far',
+                            ),
+                          ),
+                        ],
+                      ),
+                      
                       _HarvestCard(summaries: shown),
                     ],
                   ],

@@ -4,10 +4,12 @@ import '../../../data/models/batch_summary.dart';
 import '../../../data/models/expense.dart';
 import '../../../data/models/feed_record.dart';
 import '../../../data/models/mortality_record.dart';
+import '../../../data/models/sale.dart';
 import '../../../data/repositories/batch_repository.dart';
 import '../../../data/repositories/expense_repository.dart';
 import '../../../data/repositories/feed_repository.dart';
 import '../../../data/repositories/mortality_repository.dart';
+import '../../../data/repositories/sale_repository.dart';
 
 enum BatchFilter { all, active, completed }
 
@@ -17,10 +19,12 @@ class BatchProvider extends ChangeNotifier {
     MortalityRepository? mortalityRepository,
     FeedRepository? feedRepository,
     ExpenseRepository? expenseRepository,
+    SaleRepository? saleRepository,
   })  : _batchRepo = batchRepository ?? BatchRepository(),
         _mortalityRepo = mortalityRepository ?? MortalityRepository(),
         _feedRepo = feedRepository ?? FeedRepository(),
-        _expenseRepo = expenseRepository ?? ExpenseRepository() {
+        _expenseRepo = expenseRepository ?? ExpenseRepository(),
+        _saleRepo = saleRepository ?? SaleRepository() {
     load();
   }
 
@@ -28,6 +32,7 @@ class BatchProvider extends ChangeNotifier {
   final MortalityRepository _mortalityRepo;
   final FeedRepository _feedRepo;
   final ExpenseRepository _expenseRepo;
+  final SaleRepository _saleRepo;
 
   List<BatchSummary> _summaries = [];
   bool _loading = true;
@@ -66,7 +71,7 @@ class BatchProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-    /// Saves the batch and returns its new id.
+  /// Saves the batch and returns its new id.
   Future<int> addBatch(Batch batch) async {
     final id = await _batchRepo.add(batch);
     await load();
@@ -85,6 +90,11 @@ class BatchProvider extends ChangeNotifier {
 
   Future<void> recordExpense(Expense expense) async {
     await _expenseRepo.add(expense);
+    await load();
+  }
+
+  Future<void> recordSale(Sale sale) async {
+    await _saleRepo.add(sale);
     await load();
   }
 
