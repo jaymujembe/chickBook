@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/sale.dart';
 import '../../../shared/widgets/batch_chips.dart';
@@ -23,6 +25,7 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
 
   int? _batchId;
   DateTime _date = DateTime.now();
+  bool _byPrice = true; // true: price per bird, false: total received
   bool _saving = false;
 
   @override
@@ -47,6 +50,26 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
     return t.isEmpty ? null : t;
   }
 
+  int? get _birdCount {
+    final n = int.tryParse(_birds.text.trim());
+    return (n == null || n <= 0) ? null : n;
+  }
+
+  /// All the money for this sale. Null until the form has enough to work it out.
+  double? get _total {
+    final birds = _birdCount;
+    final value = parseDecimal(_amount.text);
+    if (birds == null || value == null || value <= 0) return null;
+    return _byPrice ? (birds * value * 100).round() / 100 : value;
+  }
+
+  double? get _perBird {
+    final birds = _birdCount;
+    final total = _total;
+    if (birds == null || total == null) return null;
+    return total / birds;
+  }
+
   Future<void> _save() async {
     final messenger = ScaffoldMessenger.of(context);
 
@@ -60,13 +83,13 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
 
     setState(() => _saving = true);
 
-    final birds = int.parse(_birds.text.trim());
-    final amount = parseDecimal(_amount.text)!;
+    final birds = _birdCount!;
+    final total = _total!;
     final sale = Sale(
       batchId: _batchId!,
       date: _date,
       birdsSold: birds,
-      totalAmount: amount,
+      totalAmount: total,
       buyer: _clean(_buyer.text),
       notes: _clean(_notes.text),
     );
@@ -79,7 +102,7 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
       SnackBar(
         content: Text(
           'Sale recorded: ${formatNumber(birds)} '
-          '${birds == 1 ? 'bird' : 'birds'} for ${formatMoney(amount)}',
+          '${birds == 1 ? 'bird' : 'birds'} for ${formatMoney(total)}',
         ),
       ),
     );
@@ -87,15 +110,13 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     final provider = context.watch<BatchProvider>();
     final active = provider.activeBatches;
     final selected =
         provider.all.where((s) => s.batch.id == _batchId).firstOrNull;
-    final birds = int.tryParse(_birds.text.trim());
-    final amount = parseDecimal(_amount.text);
-    final perBird = (birds != null && birds > 0 && amount != null)
-        ? amount / birds
-        : null;
+    final total = _total;
+    final perBird = _perBird;
 
     if (active.isEmpty) {
       return Scaffold(
@@ -153,6 +174,24 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
                     return null;
                   },
                 ),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment<bool>(
+                      value: true,
+                      label: Text('Price per bird'),
+                    ),
+                    ButtonSegment<bool>(
+                      value: false,
+                      label: Text('Total received'),
+                    ),
+                  ],
+                  selected: {_byPrice},
+                  onSelectionChanged: (s) => setState(() {
+                    _byPrice = s.first;
+                    _amount.clear();
+                  }),
+                ),
                 TextFormField(
                   controller: _amount,
                   keyboardType:
@@ -160,16 +199,51 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
                   inputFormatters: decimalInputFormatters,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    labelText: 'Total money received (ZMW)',
-                    helperText: perBird == null
-                        ? 'For all the birds in this sale'
-                        : '= ${formatMoney(perBird)} per bird',
+                    labelText: _byPrice
+                        ? 'Price per bird (ZMW)'
+                        : 'Total money received (ZMW)',
                   ),
                   validator: (v) {
                     final n = parseDecimal(v ?? '');
-                    if (n == null || n <= 0) return 'Enter the amount received';
+                    if (n == null || n <= 0) {
+                      return _byPrice
+                          ? 'Enter the price per bird'
+                          : 'Enter the amount received';
+                    }
                     return null;
                   },
+                ),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.greenTint,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusInput),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text('Total', style: text.titleMedium),
+                          ),
+                          Text(
+                            total == null ? '-' : formatMoney(total),
+                            style: AppTheme.statMetric.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (!_byPrice && perBird != null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            '= ${formatMoney(perBird)} per bird',
+                            style: text.bodySmall,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 TextFormField(
                   controller: _buyer,

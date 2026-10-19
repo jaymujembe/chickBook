@@ -4,12 +4,15 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/batch.dart';
-import '../../../data/models/feed_record.dart';
+import '../../../data/models/batch_summary.dart';
+import '../../../data/models/expense.dart';
 import '../../../data/models/mortality_record.dart';
+import '../../../shared/widgets/confirm_dialog.dart';
+import '../../../shared/widgets/pill_chip.dart';
+import '../../vaccination/screens/vaccination_screen.dart';
 import '../providers/batch_detail_provider.dart';
 import '../providers/batch_provider.dart';
 import '../widgets/batch_card.dart';
-import '../../vaccination/screens/vaccination_screen.dart';
 
 class BatchDetailScreen extends StatelessWidget {
   const BatchDetailScreen({super.key, required this.batchId});
@@ -30,6 +33,18 @@ class BatchDetailScreen extends StatelessWidget {
   }
 }
 
+/// The kinds of records you can look at and delete.
+enum _Section {
+  mortality('Mortality'),
+  feed('Feed'),
+  costs('Costs'),
+  sales('Sales');
+
+  const _Section(this.label);
+
+  final String label;
+}
+
 class _BatchDetailView extends StatefulWidget {
   const _BatchDetailView({required this.batchId});
 
@@ -40,61 +55,25 @@ class _BatchDetailView extends StatefulWidget {
 }
 
 class _BatchDetailViewState extends State<_BatchDetailView> {
-  bool _showFeed = false; // false = mortality list, true = feed list
+  _Section _section = _Section.mortality;
 
-  Future<bool> _confirm({
-    required String title,
-    required String message,
-    required String action,
-    bool destructive = true,
-  }) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(
-              foregroundColor:
-                  destructive ? AppColors.redText : AppColors.primary,
-            ),
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-    return result ?? false;
-  }
-
-  Future<void> _deleteMortality(MortalityRecord record) async {
-    final ok = await _confirm(
+  Future<void> _deleteRecord(
+    Future<void> Function(BatchDetailProvider) delete,
+  ) async {
+    final ok = await showConfirmDialog(
+      context,
       title: 'Delete this record?',
       message: 'This cannot be undone.',
       action: 'Delete',
     );
     if (!ok || !mounted) return;
-    await context.read<BatchDetailProvider>().deleteMortality(record);
-  }
-
-  Future<void> _deleteFeed(FeedRecord record) async {
-    final ok = await _confirm(
-      title: 'Delete this record?',
-      message: 'This cannot be undone.',
-      action: 'Delete',
-    );
-    if (!ok || !mounted) return;
-    await context.read<BatchDetailProvider>().deleteFeed(record);
+    await delete(context.read<BatchDetailProvider>());
   }
 
   Future<void> _toggleClosed(Batch batch) async {
     final closing = batch.isActive;
-    final ok = await _confirm(
+    final ok = await showConfirmDialog(
+      context,
       title: closing ? 'Close ${batch.name}?' : 'Reopen ${batch.name}?',
       message: closing
           ? 'Use this when the flock has been harvested or sold. '
@@ -114,7 +93,8 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
   }
 
   Future<void> _deleteBatch(Batch batch) async {
-    final ok = await _confirm(
+    final ok = await showConfirmDialog(
+      context,
       title: 'Delete ${batch.name}?',
       message: 'All of its records will be deleted too. '
           'This cannot be undone.',
@@ -131,6 +111,23 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
 
   String _capitalize(String s) => s[0].toUpperCase() + s.substring(1);
 
+  IconData _categoryIcon(ExpenseCategory c) => switch (c) {
+        ExpenseCategory.feed => Icons.grain,
+        ExpenseCategory.medication => Icons.medication_outlined,
+        ExpenseCategory.labour => Icons.people_outline,
+        ExpenseCategory.power => Icons.bolt,
+        ExpenseCategory.transport => Icons.local_shipping_outlined,
+        ExpenseCategory.bedding => Icons.bed_outlined,
+        ExpenseCategory.other => Icons.receipt_long_outlined,
+      };
+
+  int _count(BatchDetailProvider d, _Section s) => switch (s) {
+        _Section.mortality => d.mortality.length,
+        _Section.feed => d.feed.length,
+        _Section.costs => d.expenses.length,
+        _Section.sales => d.sales.length,
+      };
+
   Widget _recordList(BatchDetailProvider detail) {
     if (detail.loading) {
       return const Center(
@@ -141,45 +138,92 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
       );
     }
 
-    if (!_showFeed) {
-      if (detail.mortality.isEmpty) {
-        return const _EmptyNote('No mortality recorded yet.');
-      }
-      return Column(
-        spacing: 8,
-        children: [
-          for (final r in detail.mortality)
-            _RecordTile(
-              icon: Icons.heart_broken_outlined,
-              color: AppColors.mortality,
-              tint: AppColors.mortalityTint,
-              title: '${r.count} ${r.count == 1 ? 'bird' : 'birds'} · '
-                  '${r.kind == MortalityRecord.cull ? 'Culled' : 'Died'}',
-              subtitle: _subtitle(r.date, r.cause),
-              onDelete: () => _deleteMortality(r),
-            ),
-        ],
-      );
-    }
+    switch (_section) {
+      case _Section.mortality:
+        if (detail.mortality.isEmpty) {
+          return const _EmptyNote('No mortality recorded yet.');
+        }
+        return Column(
+          spacing: 8,
+          children: [
+            for (final r in detail.mortality)
+              _RecordTile(
+                icon: Icons.heart_broken_outlined,
+                color: AppColors.mortality,
+                tint: AppColors.mortalityTint,
+                title: '${r.count} ${r.count == 1 ? 'bird' : 'birds'} · '
+                    '${r.kind == MortalityRecord.cull ? 'Culled' : 'Died'}',
+                subtitle: _subtitle(r.date, r.cause),
+                onDelete: () => _deleteRecord((d) => d.deleteMortality(r)),
+              ),
+          ],
+        );
 
-    if (detail.feed.isEmpty) {
-      return const _EmptyNote('No feed logged yet.');
+      case _Section.feed:
+        if (detail.feed.isEmpty) {
+          return const _EmptyNote('No feed logged yet.');
+        }
+        return Column(
+          spacing: 8,
+          children: [
+            for (final r in detail.feed)
+              _RecordTile(
+                icon: Icons.grain,
+                color: AppColors.feed,
+                tint: AppColors.feedTint,
+                title:
+                    '${formatBags(r.bags)} ${r.bags == 1 ? 'bag' : 'bags'} · '
+                    '${_capitalize(r.feedType)}',
+                subtitle: _subtitle(r.date, r.notes),
+                onDelete: () => _deleteRecord((d) => d.deleteFeed(r)),
+              ),
+          ],
+        );
+
+      case _Section.costs:
+        if (detail.expenses.isEmpty) {
+          return const _EmptyNote('No costs added yet.');
+        }
+        return Column(
+          spacing: 8,
+          children: [
+            for (final e in detail.expenses)
+              _RecordTile(
+                icon: _categoryIcon(e.category),
+                color: AppColors.money,
+                tint: AppColors.moneyTint,
+                title: '${formatMoney(e.amount)} · ${e.category.label}',
+                subtitle: _subtitle(e.date, e.description),
+                onDelete: () => _deleteRecord((d) => d.deleteExpense(e)),
+              ),
+          ],
+        );
+
+      case _Section.sales:
+        if (detail.sales.isEmpty) {
+          return const _EmptyNote('No sales recorded yet.');
+        }
+        return Column(
+          spacing: 8,
+          children: [
+            for (final s in detail.sales)
+              _RecordTile(
+                icon: Icons.sell_outlined,
+                color: AppColors.primary,
+                tint: AppColors.greenTint,
+                title: '${formatNumber(s.birdsSold)} '
+                    '${s.birdsSold == 1 ? 'bird' : 'birds'} · '
+                    '${formatMoney(s.totalAmount)}',
+                subtitle: _subtitle(
+                  s.date,
+                  '${formatMoney(s.pricePerBird)} per bird'
+                  '${s.buyer == null ? '' : ' · ${s.buyer}'}',
+                ),
+                onDelete: () => _deleteRecord((d) => d.deleteSale(s)),
+              ),
+          ],
+        );
     }
-    return Column(
-      spacing: 8,
-      children: [
-        for (final r in detail.feed)
-          _RecordTile(
-            icon: Icons.grain,
-            color: AppColors.feed,
-            tint: AppColors.feedTint,
-            title: '${formatBags(r.bags)} ${r.bags == 1 ? 'bag' : 'bags'} · '
-                '${_capitalize(r.feedType)}',
-            subtitle: _subtitle(r.date, r.notes),
-            onDelete: () => _deleteFeed(r),
-          ),
-      ],
-    );
   }
 
   @override
@@ -206,22 +250,21 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               BatchCard(summary: summary),
+              _MoneyCard(summary: summary),
               Text('Records', style: text.titleMedium),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment<bool>(
-                    value: false,
-                    label: Text('Mortality (${detail.mortality.length})'),
-                  ),
-                  ButtonSegment<bool>(
-                    value: true,
-                    label: Text('Feed (${detail.feed.length})'),
-                  ),
-                ],
-                selected: {_showFeed},
-                onSelectionChanged: (s) =>
-                    setState(() => _showFeed = s.first),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    for (final s in _Section.values)
+                      PillChip(
+                        label: '${s.label} ${_count(detail, s)}',
+                        selected: _section == s,
+                        onTap: () => setState(() => _section = s),
+                      ),
+                  ],
+                ),
               ),
               _recordList(detail),
               OutlinedButton.icon(
@@ -249,6 +292,95 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Income, costs and profit for one batch.
+class _MoneyCard extends StatelessWidget {
+  const _MoneyCard({required this.summary});
+
+  final BatchSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final profit = summary.profit;
+    final inProfit = profit >= 0;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'MONEY',
+            style: text.labelSmall?.copyWith(
+              color: AppColors.mutedText,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _MoneyRow(label: 'Sales income', value: formatMoney(summary.revenue)),
+          _MoneyRow(
+            label: 'Chicks',
+            value: formatMoney(summary.batch.chickCost),
+          ),
+          _MoneyRow(
+            label: 'Other costs',
+            value: formatMoney(summary.expenses),
+          ),
+          const Divider(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  inProfit ? 'Profit' : 'Loss',
+                  style: text.titleMedium,
+                ),
+              ),
+              Text(
+                '${inProfit ? '+' : '-'}${formatMoney(profit.abs())}',
+                style: text.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: inProfit ? AppColors.primary : AppColors.redText,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MoneyRow extends StatelessWidget {
+  const _MoneyRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: text.bodyMedium)),
+          Text(
+            value,
+            style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }

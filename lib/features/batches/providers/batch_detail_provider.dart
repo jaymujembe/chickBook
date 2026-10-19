@@ -1,17 +1,26 @@
 import 'package:flutter/foundation.dart';
+import '../../../data/models/expense.dart';
 import '../../../data/models/feed_record.dart';
 import '../../../data/models/mortality_record.dart';
+import '../../../data/models/sale.dart';
+import '../../../data/repositories/expense_repository.dart';
 import '../../../data/repositories/feed_repository.dart';
 import '../../../data/repositories/mortality_repository.dart';
+import '../../../data/repositories/sale_repository.dart';
 
+/// Holds the record lists for ONE batch while its details screen is open.
 class BatchDetailProvider extends ChangeNotifier {
   BatchDetailProvider({
     required this.batchId,
     required this.onChanged,
     MortalityRepository? mortalityRepository,
     FeedRepository? feedRepository,
+    ExpenseRepository? expenseRepository,
+    SaleRepository? saleRepository,
   })  : _mortalityRepo = mortalityRepository ?? MortalityRepository(),
-        _feedRepo = feedRepository ?? FeedRepository() {
+        _feedRepo = feedRepository ?? FeedRepository(),
+        _expenseRepo = expenseRepository ?? ExpenseRepository(),
+        _saleRepo = saleRepository ?? SaleRepository() {
     load();
   }
 
@@ -22,14 +31,20 @@ class BatchDetailProvider extends ChangeNotifier {
 
   final MortalityRepository _mortalityRepo;
   final FeedRepository _feedRepo;
+  final ExpenseRepository _expenseRepo;
+  final SaleRepository _saleRepo;
 
   List<MortalityRecord> _mortality = [];
   List<FeedRecord> _feed = [];
+  List<Expense> _expenses = [];
+  List<Sale> _sales = [];
   bool _loading = true;
   bool _disposed = false;
 
   List<MortalityRecord> get mortality => _mortality;
   List<FeedRecord> get feed => _feed;
+  List<Expense> get expenses => _expenses;
+  List<Sale> get sales => _sales;
   bool get loading => _loading;
 
   @override
@@ -41,21 +56,31 @@ class BatchDetailProvider extends ChangeNotifier {
   Future<void> load() async {
     final mortality = await _mortalityRepo.getForBatch(batchId);
     final feed = await _feedRepo.getForBatch(batchId);
+    final expenses = await _expenseRepo.getForBatch(batchId);
+    final sales = await _saleRepo.getForBatch(batchId);
     if (_disposed) return; // the screen was closed while we were loading
     _mortality = mortality;
     _feed = feed;
+    _expenses = expenses;
+    _sales = sales;
     _loading = false;
     notifyListeners();
   }
 
-  Future<void> deleteMortality(MortalityRecord record) async {
-    await _mortalityRepo.delete(record.id!);
-    await load();
-    onChanged();
-  }
+  Future<void> deleteMortality(MortalityRecord record) =>
+      _delete(() => _mortalityRepo.delete(record.id!));
 
-  Future<void> deleteFeed(FeedRecord record) async {
-    await _feedRepo.delete(record.id!);
+  Future<void> deleteFeed(FeedRecord record) =>
+      _delete(() => _feedRepo.delete(record.id!));
+
+  Future<void> deleteExpense(Expense expense) =>
+      _delete(() => _expenseRepo.delete(expense.id!));
+
+  Future<void> deleteSale(Sale sale) =>
+      _delete(() => _saleRepo.delete(sale.id!));
+
+  Future<void> _delete(Future<void> Function() action) async {
+    await action();
     await load();
     onChanged();
   }

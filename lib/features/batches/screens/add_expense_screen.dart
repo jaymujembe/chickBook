@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/expense.dart';
 import '../../../shared/widgets/batch_chips.dart';
@@ -16,7 +18,8 @@ class AddExpenseScreen extends StatefulWidget {
 
 class _AddExpenseScreenState extends State<AddExpenseScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _amount = TextEditingController();
+  final _quantity = TextEditingController(text: '1');
+  final _price = TextEditingController();
   final _description = TextEditingController();
 
   int? _batchId;
@@ -34,7 +37,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   @override
   void dispose() {
-    _amount.dispose();
+    _quantity.dispose();
+    _price.dispose();
     _description.dispose();
     super.dispose();
   }
@@ -42,6 +46,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   String? _clean(String text) {
     final t = text.trim();
     return t.isEmpty ? null : t;
+  }
+
+  /// Quantity times price each, rounded to cents. Null until both are valid.
+  double? get _total {
+    final q = parseDecimal(_quantity.text);
+    final p = parseDecimal(_price.text);
+    if (q == null || p == null || q <= 0 || p <= 0) return null;
+    return (q * p * 100).round() / 100;
   }
 
   Future<void> _save() async {
@@ -57,13 +69,26 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
     setState(() => _saving = true);
 
-    final amount = parseDecimal(_amount.text)!;
+    final quantity = parseDecimal(_quantity.text)!;
+    final price = parseDecimal(_price.text)!;
+    final total = _total!;
+
+    // Keep the working in the note, e.g. "3 × ZMW 599 · starter feed".
+    final quantityText = quantity == quantity.roundToDouble()
+        ? formatNumber(quantity)
+        : quantity.toString();
+    final calculation =
+        quantity == 1 ? null : '$quantityText × ${formatMoney(price)}';
+    final note = [calculation, _clean(_description.text)]
+        .whereType<String>()
+        .join(' · ');
+
     final expense = Expense(
       batchId: _batchId!,
       date: _date,
       category: _category,
-      amount: amount,
-      description: _clean(_description.text),
+      amount: total,
+      description: note.isEmpty ? null : note,
     );
 
     await context.read<BatchProvider>().recordExpense(expense);
@@ -73,7 +98,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          'Added ${formatMoney(amount)} for ${_category.label.toLowerCase()}',
+          'Added ${formatMoney(total)} for ${_category.label.toLowerCase()}',
         ),
       ),
     );
@@ -83,6 +108,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final active = context.watch<BatchProvider>().activeBatches;
+    final total = _total;
 
     if (active.isEmpty) {
       return Scaffold(
@@ -138,24 +164,71 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   date: _date,
                   onChanged: (d) => setState(() => _date = d),
                 ),
-                TextFormField(
-                  controller: _amount,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: decimalInputFormatters,
-                  decoration: const InputDecoration(labelText: 'Amount (ZMW)'),
-                  validator: (v) {
-                    final n = parseDecimal(v ?? '');
-                    if (n == null || n <= 0) return 'Enter the amount spent';
-                    return null;
-                  },
+                Row(
+                  spacing: 12,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _quantity,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: decimalInputFormatters,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Quantity',
+                          hintText: 'e.g. 3 bags',
+                        ),
+                        validator: (v) {
+                          final n = parseDecimal(v ?? '');
+                          if (n == null || n <= 0) return 'Enter a quantity';
+                          return null;
+                        },
+                      ),
+                    ),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _price,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: decimalInputFormatters,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Price each (ZMW)',
+                        ),
+                        validator: (v) {
+                          final n = parseDecimal(v ?? '');
+                          if (n == null || n <= 0) return 'Enter the price';
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.moneyTint,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusInput),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text('Total', style: text.titleMedium)),
+                      Text(
+                        total == null ? '-' : formatMoney(total),
+                        style: AppTheme.statMetric,
+                      ),
+                    ],
+                  ),
                 ),
                 TextFormField(
                   controller: _description,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     labelText: 'Description',
-                    hintText: 'Optional, e.g. 10 bags of starter',
+                    hintText: 'Optional, e.g. starter feed',
                   ),
                 ),
                 const SizedBox(height: 8),

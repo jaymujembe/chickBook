@@ -180,6 +180,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   ? AppColors.greenTint
                                   : AppColors.redTint,
                               label: 'Profit / loss',
+                               valueColor: totals.profit >= 0
+                                ? AppColors.primary
+                                : AppColors.redText,
                               value:
                                   '${totals.profit < 0 ? '-' : '+'}${formatMoney(totals.profit.abs())}',
                               caption: 'income minus costs so far',
@@ -187,7 +190,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ],
                       ),
-                      
+
                       _HarvestCard(summaries: shown),
                     ],
                   ],

@@ -11,6 +11,7 @@ class MetricCard extends StatelessWidget {
     required this.tint,
     required this.label,
     required this.value,
+    this.valueColor,
     this.caption,
   });
 
@@ -19,6 +20,7 @@ class MetricCard extends StatelessWidget {
   final Color tint; // soft background behind the icon
   final String label;
   final String value;
+  final Color? valueColor; // colour of the big number (default: dark)
   final String? caption;
 
   @override
@@ -48,7 +50,10 @@ class MetricCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(label, style: text.bodySmall),
           const SizedBox(height: 2),
-          Text(value, style: AppTheme.statMetric),
+          Text(
+            value,
+            style: AppTheme.statMetric.copyWith(color: valueColor),
+          ),
           if (caption != null) ...[
             const SizedBox(height: 2),
             Text(caption!, style: text.bodySmall?.copyWith(fontSize: 11)),
