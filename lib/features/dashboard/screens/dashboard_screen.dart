@@ -191,6 +191,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ],
                       ),
 
+                      if (totals.liveBirds > 0) _EstimateCard(totals: totals),
                       _HarvestCard(summaries: shown),
                     ],
                   ],
@@ -474,6 +475,110 @@ class _EmptyHome extends StatelessWidget {
               MaterialPageRoute<void>(builder: (_) => const AddBatchScreen()),
             ),
             child: const Text('Add a batch'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Profit if every bird still alive were sold at your average price so far.
+class _EstimateCard extends StatelessWidget {
+  const _EstimateCard({required this.totals});
+
+  final FlockTotals totals;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final average = totals.averageSalePrice;
+
+    final decoration = BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+      border: Border.all(color: AppColors.border),
+      boxShadow: AppTheme.cardShadow,
+    );
+
+    // Nothing sold yet, so there is no price to base an estimate on.
+    if (average == null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: decoration,
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.chipBackground,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.lightbulb_outline,
+                color: AppColors.mutedText,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Record a sale to see your estimated profit if all the birds '
+                'sell at the same price. Or open a batch and try any price.',
+                style: text.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final estimate = totals.estimatedProfitAt(average);
+    final inProfit = estimate >= 0;
+    final color = inProfit ? AppColors.primary : AppColors.redText;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: decoration,
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: inProfit ? AppColors.greenTint : AppColors.redTint,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              inProfit ? Icons.trending_up : Icons.trending_down,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  inProfit
+                      ? 'ESTIMATED PROFIT IF ALL SOLD'
+                      : 'ESTIMATED LOSS IF ALL SOLD',
+                  style: text.labelSmall?.copyWith(
+                    color: AppColors.mutedText,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${inProfit ? '+' : '-'}${formatMoney(estimate.abs())}',
+                  style: AppTheme.statMetric.copyWith(color: color),
+                ),
+                Text(
+                  '${formatNumber(totals.liveBirds)} birds left at '
+                  '${formatMoney(average)} each (your average so far)',
+                  style: text.bodySmall?.copyWith(fontSize: 11),
+                ),
+              ],
+            ),
           ),
         ],
       ),

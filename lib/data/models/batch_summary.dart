@@ -35,6 +35,13 @@ class BatchSummary {
   /// Money in, minus money out.
   double get profit => revenue - totalCost;
 
+  /// The average price received per bird so far. Null if nothing is sold yet.
+  double? get averageSalePrice => sold == 0 ? null : revenue / sold;
+
+  /// Profit if every bird still alive were sold at [pricePerBird].
+  double estimatedProfitAt(double pricePerBird) =>
+      profit + liveBirds * pricePerBird;
+
   factory BatchSummary.fromMap(Map<String, Object?> map) {
     return BatchSummary(
       batch: Batch.fromMap(map),
@@ -107,4 +114,11 @@ class FlockTotals {
 
   /// Money in, minus money out.
   double get profit => revenue - totalCost;
+
+  /// The average price received per bird so far. Null if nothing is sold yet.
+  double? get averageSalePrice => sold == 0 ? null : revenue / sold;
+
+  /// Profit if every bird still alive were sold at [pricePerBird].
+  double estimatedProfitAt(double pricePerBird) =>
+      profit + liveBirds * pricePerBird;
 }

@@ -297,17 +297,49 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
   }
 }
 
-/// Income, costs and profit for one batch.
-class _MoneyCard extends StatelessWidget {
+/// Income, costs and profit for one batch, plus an estimate of the profit
+/// if all the birds that are left were sold at one price.
+class _MoneyCard extends StatefulWidget {
   const _MoneyCard({required this.summary});
 
   final BatchSummary summary;
 
   @override
+  State<_MoneyCard> createState() => _MoneyCardState();
+}
+
+class _MoneyCardState extends State<_MoneyCard> {
+  late final TextEditingController _price;
+
+  /// 90.0 -> "90", 93.333 -> "93.33"
+  String _plain(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  @override
+  void initState() {
+    super.initState();
+    // Start from the average price you have really been paid, if any.
+    final average = widget.summary.averageSalePrice;
+    _price = TextEditingController(
+      text: average == null ? '' : _plain(average),
+    );
+  }
+
+  @override
+  void dispose() {
+    _price.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final summary = widget.summary;
     final profit = summary.profit;
     final inProfit = profit >= 0;
+    final live = summary.liveBirds;
+    final average = summary.averageSalePrice;
+    final price = parseDecimal(_price.text);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -355,6 +387,75 @@ class _MoneyCard extends StatelessWidget {
               ),
             ],
           ),
+          if (live > 0) ...[
+            const Divider(height: 24),
+            Text(
+              'IF ALL THE BIRDS LEFT ARE SOLD',
+              style: text.labelSmall?.copyWith(
+                color: AppColors.mutedText,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _price,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: decimalInputFormatters,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Selling price per bird (ZMW)',
+                helperText: '${formatNumber(live)} birds still alive',
+              ),
+            ),
+            if (average != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _price.text = _plain(average)),
+                  icon: const Icon(Icons.history, size: 18),
+                  label: Text(
+                    'Use my average sale price (${formatMoney(average)})',
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+            if (price == null || price <= 0)
+              Text('Enter a price to see the estimate.', style: text.bodySmall)
+            else ...[
+              _MoneyRow(
+                label: 'Income from ${formatNumber(live)} birds',
+                value: formatMoney(live * price),
+              ),
+              _MoneyRow(
+                label: 'Estimated total income',
+                value: formatMoney(summary.revenue + live * price),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      summary.estimatedProfitAt(price) >= 0
+                          ? 'Estimated profit'
+                          : 'Estimated loss',
+                      style: text.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    '${summary.estimatedProfitAt(price) >= 0 ? '+' : '-'}'
+                    '${formatMoney(summary.estimatedProfitAt(price).abs())}',
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: summary.estimatedProfitAt(price) >= 0
+                          ? AppColors.primary
+                          : AppColors.redText,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
     );
