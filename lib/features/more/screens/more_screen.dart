@@ -11,6 +11,8 @@ import '../../../shared/widgets/status_chip.dart';
 import '../../batches/providers/batch_provider.dart';
 import '../../vaccination/providers/vaccination_provider.dart';
 import '../providers/settings_provider.dart';
+import '../../../data/models/vaccination_record.dart';
+import 'vaccine_program_screen.dart';
 
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
@@ -139,6 +141,7 @@ class _MoreScreenState extends State<MoreScreen> {
                 onBackUp: _backUp,
                 onRestore: _restore,
               ),
+              _ProgramCard(steps: settings.vaccineProgram),
               const _AboutCard(),
             ],
           ),
@@ -424,6 +427,85 @@ class _ProfileEditorState extends State<_ProfileEditor> {
             ElevatedButton(onPressed: _save, child: const Text('Save')),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProgramCard extends StatelessWidget {
+  const _ProgramCard({required this.steps});
+
+  final List<VaccineStep> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.vaccineTint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.vaccines_outlined,
+                  color: AppColors.vaccine,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('Vaccination program', style: text.titleMedium),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Added to every new batch. You can still change each batch on '
+            'its own.',
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          if (steps.isEmpty)
+            Text('No vaccines set up yet.', style: text.bodySmall)
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final s in steps)
+                  StatusChip(
+                    label: '${s.name} · day ${s.day}',
+                    color: AppColors.vaccine,
+                    tint: AppColors.vaccineTint,
+                    showDot: false,
+                  ),
+              ],
+            ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const VaccineProgramScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit program'),
+          ),
+        ],
       ),
     );
   }

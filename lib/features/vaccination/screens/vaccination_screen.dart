@@ -12,6 +12,7 @@ import '../../../shared/widgets/status_chip.dart';
 import '../../batches/providers/batch_provider.dart';
 import '../providers/vaccination_provider.dart';
 import '../widgets/vaccine_plan_card.dart';
+import '../../more/providers/settings_provider.dart';
 
 /// Which day of the batch's life a date falls on (day 0 = arrival).
 int _dayNumber(Batch batch, DateTime date) {
@@ -452,7 +453,10 @@ class _NoSchedule extends StatefulWidget {
 }
 
 class _NoScheduleState extends State<_NoSchedule> {
-  late final VaccinePlan _plan = VaccinePlan(widget.batch.startDate);
+   late final VaccinePlan _plan = VaccinePlan(
+    widget.batch.startDate,
+    context.read<SettingsProvider>().vaccineProgram,
+  ); 
 
   @override
   Widget build(BuildContext context) {

@@ -36,14 +36,6 @@ class VaccinationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Gives a batch your usual program (Gumboro day 10, Newcastle day 12).
-  Future<void> scheduleProgram({
-    required int batchId,
-    required DateTime startDate,
-  }) async {
-    await addAll(VaccinePlan(startDate).toRecords(batchId));
-  }
-
   /// Saves several vaccinations at once.
   Future<void> addAll(List<VaccinationRecord> records) async {
     await _repo.addAll(records);

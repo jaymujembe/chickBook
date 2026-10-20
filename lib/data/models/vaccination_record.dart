@@ -7,11 +7,17 @@ class VaccineStep {
   final int day; // days after the chicks arrive (day 0 = arrival day)
 
   const VaccineStep(this.name, this.day);
+
+  Map<String, Object> toJson() => {'name': name, 'day': day};
+
+  factory VaccineStep.fromJson(Map<String, dynamic> json) {
+    return VaccineStep(json['name'] as String, json['day'] as int);
+  }
 }
 
-/// Your usual program. Every new batch starts with these vaccines,
-/// and each batch's schedule can then be changed on its own.
+/// The program every new batch starts with, until you change it in More.
 class VaccineProgram {
+  /// Used when you have not set up your own program.
   static const List<VaccineStep> defaults = [
     VaccineStep('Gumboro', 10),
     VaccineStep('Newcastle', 12),
@@ -106,25 +112,27 @@ class VaccinationRecord {
           : DateTime.parse(map['given_date'] as String),
       notes: map['notes'] as String?,
     );
-  
   }
 }
 
-/// Your usual vaccines for a batch that is being set up, with dates worked
-/// out from the arrival date. Any date can be changed by hand.
+/// Your vaccines for a batch that is being set up, with dates worked out
+/// from the arrival date. Any date can be changed by hand.
 class VaccinePlan {
-  VaccinePlan(this.startDate);
+  VaccinePlan(this.startDate, this.steps);
 
   DateTime startDate;
+
+  /// The program this plan follows (from More → Vaccination program).
+  final List<VaccineStep> steps;
+
   final Map<int, DateTime> _changed = {};
 
-  int get length => VaccineProgram.defaults.length;
+  int get length => steps.length;
 
-  String nameAt(int i) => VaccineProgram.defaults[i].name;
+  String nameAt(int i) => steps[i].name;
 
   DateTime dateAt(int i) =>
-      _changed[i] ??
-      VaccineProgram.dateFor(startDate, VaccineProgram.defaults[i].day);
+      _changed[i] ?? VaccineProgram.dateFor(startDate, steps[i].day);
 
   /// Which day of the batch's life step [i] falls on (day 0 = arrival).
   int dayAt(int i) {

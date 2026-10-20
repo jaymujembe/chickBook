@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import '../../../data/models/vaccination_record.dart';
 import '../../../data/repositories/settings_repository.dart';
 
 class SettingsProvider extends ChangeNotifier {
@@ -11,6 +13,7 @@ class SettingsProvider extends ChangeNotifier {
   static const _userNameKey = 'user_name';
   static const _farmNameKey = 'farm_name';
   static const _lastBackupKey = 'last_backup';
+  static const _programKey = 'vaccine_program';
 
   final SettingsRepository _repo;
 
@@ -18,6 +21,7 @@ class SettingsProvider extends ChangeNotifier {
   String? _userName;
   String? _farmName;
   DateTime? _lastBackup;
+  List<VaccineStep>? _program; // null means "use the default program"
 
   /// The price per bird you expect to sell at. Null if you have not set one.
   double? get expectedPrice => _expectedPrice;
@@ -28,6 +32,9 @@ class SettingsProvider extends ChangeNotifier {
   /// When you last made a backup. Null if you never have.
   DateTime? get lastBackup => _lastBackup;
 
+  /// The vaccines every new batch starts with.
+  List<VaccineStep> get vaccineProgram => _program ?? VaccineProgram.defaults;
+
   Future<void> load() async {
     final price = await _repo.get(_expectedPriceKey);
     _expectedPrice = price == null ? null : double.tryParse(price);
@@ -35,6 +42,7 @@ class SettingsProvider extends ChangeNotifier {
     _farmName = await _repo.get(_farmNameKey);
     final backup = await _repo.get(_lastBackupKey);
     _lastBackup = backup == null ? null : DateTime.tryParse(backup);
+    _program = _decodeProgram(await _repo.get(_programKey));
     notifyListeners();
   }
 
@@ -62,6 +70,30 @@ class SettingsProvider extends ChangeNotifier {
     _lastBackup = when;
     notifyListeners();
     await _repo.set(_lastBackupKey, when.toIso8601String());
+  }
+
+  /// Saves your vaccination program, with the earliest day first.
+  Future<void> setVaccineProgram(List<VaccineStep> steps) async {
+    final sorted = [...steps]..sort((a, b) => a.day.compareTo(b.day));
+    _program = sorted;
+    notifyListeners();
+    await _repo.set(
+      _programKey,
+      jsonEncode([for (final s in sorted) s.toJson()]),
+    );
+  }
+
+  List<VaccineStep>? _decodeProgram(String? raw) {
+    if (raw == null) return null;
+    try {
+      final list = jsonDecode(raw) as List;
+      return [
+        for (final item in list)
+          VaccineStep.fromJson(item as Map<String, dynamic>),
+      ];
+    } catch (_) {
+      return null; // unreadable, so fall back to the default program
+    }
   }
 
   String? _clean(String? text) {

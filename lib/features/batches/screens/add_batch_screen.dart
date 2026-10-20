@@ -8,6 +8,7 @@ import '../../vaccination/providers/vaccination_provider.dart';
 import '../../vaccination/widgets/vaccine_plan_card.dart';
 import '../../../data/models/vaccination_record.dart';
 import '../providers/batch_provider.dart';
+import '../../more/providers/settings_provider.dart';
 
 class AddBatchScreen extends StatefulWidget {
   const AddBatchScreen({super.key});
@@ -38,7 +39,10 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
     _name = TextEditingController(
       text: 'Batch #${next.toString().padLeft(3, '0')}',
     );
-    _plan = VaccinePlan(_startDate);
+    _plan = VaccinePlan(
+      _startDate,
+      context.read<SettingsProvider>().vaccineProgram,
+    );
   }
 
   @override
