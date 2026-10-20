@@ -13,14 +13,29 @@ class AppDatabase {
   /// 1 = first version, 2 = added the settings table.
   static const _dbVersion = 2;
 
+  /// The table design this version of the app understands.
+  static int get schemaVersion => _dbVersion;
+
   Future<Database>? _opening;
 
   /// Use `await AppDatabase.instance.database` anywhere you need the database.
   Future<Database> get database => _opening ??= _open();
 
+  /// Where the database file is stored on the phone.
+  Future<String> get filePath async => join(await getDatabasesPath(), _dbName);
+
+  /// Closes the database. Used just before a backup is restored.
+  /// The next call to [database] opens it again.
+  Future<void> close() async {
+    final opening = _opening;
+    if (opening == null) return;
+    _opening = null;
+    final db = await opening;
+    await db.close();
+  }
+
   Future<Database> _open() async {
-    final dbFolder = await getDatabasesPath();
-    final path = join(dbFolder, _dbName);
+    final path = await filePath;
 
     return openDatabase(
       path,

@@ -70,7 +70,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text('${_greeting()} 👋', style: text.headlineMedium),
+                        Text(
+                          settings.userName == null
+                              ? '${_greeting()} 👋'
+                              : '${_greeting()}, ${settings.userName} 👋',
+                          style: text.headlineMedium,
+                        ),
+                        if (settings.farmName != null)
+                          Text(settings.farmName!, style: text.bodySmall), 
                       ],
                     ),
                     if (active.isEmpty)
