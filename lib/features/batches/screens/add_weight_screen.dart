@@ -1,12 +1,15 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../data/models/weekly_target.dart';
 import '../../../data/models/weight_record.dart';
 import '../../../shared/widgets/batch_chips.dart';
 import '../../../shared/widgets/date_field.dart';
+import '../../more/providers/settings_provider.dart';
 import '../providers/batch_provider.dart';
 
 class AddWeightScreen extends StatefulWidget {
@@ -20,9 +23,10 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
   /// Above this many birds, weighing one by one is too long: use the total.
   static const int _maxOneByOne = 60;
 
-  /// A single broiler outside this range means the number is probably wrong.
-  static const double _minBirdKg = 0.02;
-  static const double _maxBirdKg = 8;
+  /// A single broiler outside this range (in grams) probably means a typing
+  /// mistake, for example kg typed instead of grams.
+  static const double _minBirdG = 20;
+  static const double _maxBirdG = 8000;
 
   final _formKey = GlobalKey<FormState>();
   final _count = TextEditingController();
@@ -78,8 +82,9 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
     }
   }
 
-  /// The combined weight of all the birds, or null until it can be worked out.
-  double? get _sampleTotal {
+  /// The combined weight of all the birds in GRAMS, or null until it can be
+  /// worked out.
+  double? get _sampleTotalG {
     final birds = _birds;
     if (birds == null) return null;
 
@@ -98,9 +103,10 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
     return (v == null || v <= 0) ? null : v;
   }
 
-  double? get _average {
+  /// The average weight of one bird in grams.
+  double? get _averageG {
     final birds = _birds;
-    final total = _sampleTotal;
+    final total = _sampleTotalG;
     if (birds == null || total == null) return null;
     return total / birds;
   }
@@ -108,7 +114,7 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
   String? _birdValidator(String? v) {
     final n = parseDecimal(v ?? '');
     if (n == null) return 'Enter';
-    if (n < _minBirdKg || n > _maxBirdKg) return 'Check';
+    if (n < _minBirdG || n > _maxBirdG) return 'Check';
     return null;
   }
 
@@ -132,16 +138,17 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final birds = _birds;
-    final total = _sampleTotal;
-    if (birds == null || total == null) return;
+    final totalG = _sampleTotalG;
+    if (birds == null || totalG == null) return;
 
     setState(() => _saving = true);
 
+    // Weights are saved in kg; the form works in grams.
     final record = WeightRecord(
       batchId: _batchId!,
       date: _date,
       birdsWeighed: birds,
-      totalWeightKg: (total * 1000).round() / 1000,
+      totalWeightKg: totalG / 1000,
       notes: _clean(_notes.text),
     );
 
@@ -151,7 +158,9 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
     Navigator.of(context).pop();
     messenger.showSnackBar(
       SnackBar(
-        content: Text('Weigh-in saved: average ${formatKg(record.averageKg)}'),
+        content: Text(
+          'Weigh-in saved: average ${formatWeight(record.averageKg)}',
+        ),
       ),
     );
   }
@@ -160,14 +169,30 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final provider = context.watch<BatchProvider>();
+    final settings = context.watch<SettingsProvider>();
     final active = provider.activeBatches;
     final selected =
         provider.all.where((s) => s.batch.id == _batchId).firstOrNull;
 
     final birds = _birds;
-    final total = _sampleTotal;
-    final average = _average;
+    final totalG = _sampleTotalG;
+    final averageG = _averageG;
     final tooMany = _oneByOne && birds != null && birds > _maxOneByOne;
+
+    // The target for the week this weigh-in falls in
+    double? targetG;
+    int? targetWeek;
+    if (selected != null) {
+      final s = selected.batch.startDate;
+      final start = DateTime(s.year, s.month, s.day);
+      final day = DateTime(_date.year, _date.month, _date.day);
+      final age = day.difference(start).inDays;
+      if (age > 0) {
+        final week = math.min((age + 6) ~/ 7, TargetProgram.weeks);
+        targetWeek = week;
+        targetG = settings.targets[week - 1].weightG;
+      }
+    }
 
     // Progress while typing one by one
     var filled = 0;
@@ -257,7 +282,7 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
                 if (_oneByOne && birds == null)
                   Text(
                     'Type how many birds you are weighing, and a box for '
-                    'each bird will appear.',
+                    'each bird will appear. Weigh in grams, for example 1850.',
                     style: text.bodySmall,
                   ),
                 if (tooMany)
@@ -279,15 +304,14 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
                               width: width,
                               child: TextFormField(
                                 controller: _weights[i],
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                                inputFormatters: decimalInputFormatters,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
                                 onChanged: (_) => setState(() {}),
                                 decoration: InputDecoration(
                                   labelText: 'Bird ${i + 1}',
-                                  suffixText: 'kg',
+                                  suffixText: 'g',
                                 ),
                                 validator: _birdValidator,
                               ),
@@ -299,14 +323,14 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
                 if (!_oneByOne)
                   TextFormField(
                     controller: _total,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: decimalInputFormatters,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       labelText: birds == null
-                          ? 'Total weight of all the birds (kg)'
-                          : 'Total weight of the ${formatNumber(birds)} birds (kg)',
+                          ? 'Total weight of all the birds (g)'
+                          : 'Total weight of the ${formatNumber(birds)} birds (g)',
+                      helperText: 'In grams, for example 37500',
                     ),
                     validator: (v) {
                       final n = parseDecimal(v ?? '');
@@ -314,9 +338,9 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
                       final b = birds;
                       if (b != null) {
                         final avg = n / b;
-                        if (avg < _minBirdKg || avg > _maxBirdKg) {
-                          return 'That is ${avg.toStringAsFixed(2)} kg per '
-                              'bird. Enter the total in kg.';
+                        if (avg < _minBirdG || avg > _maxBirdG) {
+                          return 'That is ${formatNumber(avg)} g per bird. '
+                              'Enter the total in grams.';
                         }
                       }
                       return null;
@@ -339,19 +363,19 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
                             ),
                           ),
                           Text(
-                            average == null ? '-' : formatKg(average),
+                            averageG == null ? '-' : formatGrams(averageG),
                             style: AppTheme.statMetric.copyWith(
                               color: AppColors.primary,
                             ),
                           ),
                         ],
                       ),
-                      if (average != null && total != null && birds != null)
+                      if (averageG != null && totalG != null && birds != null)
                         Align(
                           alignment: Alignment.centerRight,
                           child: Text(
                             '${formatNumber(birds)} birds · '
-                            '${total.toStringAsFixed(2)} kg in total',
+                            '${formatGrams(totalG)} in total',
                             style: text.bodySmall,
                           ),
                         )
@@ -360,8 +384,27 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
                           alignment: Alignment.centerRight,
                           child: Text(
                             'Weighed $filled of $birds · running average '
-                            '${formatKg(runningSum / filled)}',
+                            '${formatGrams(runningSum / filled)}',
                             style: text.bodySmall,
+                          ),
+                        ),
+                      if (targetG != null && targetWeek != null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              averageG == null
+                                  ? 'Target for week $targetWeek: '
+                                      '${formatGrams(targetG)}'
+                                  : 'Target for week $targetWeek: '
+                                      '${formatGrams(targetG)} '
+                                      '(${averageG >= targetG ? '+' : '-'}'
+                                      '${formatNumber((averageG - targetG).abs())} g)',
+                              style: text.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
                     ],

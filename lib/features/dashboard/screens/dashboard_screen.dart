@@ -12,6 +12,8 @@ import '../../batches/screens/add_batch_screen.dart';
 import '../../vaccination/providers/vaccination_provider.dart';
 import '../widgets/tasks_card.dart';
 import '../../more/providers/settings_provider.dart';
+import '../../../data/models/care_schedule.dart';
+import '../widgets/today_tasks_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -46,6 +48,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final vaccines = context.watch<VaccinationProvider>();
     final batchById = {for (final b in provider.activeBatches) b.id!: b};
     final tasks = vaccines.dueTasks(batchById.keys.toSet());
+    final todaySections = CareSchedule.sectionsFor(
+      batches: [for (final s in shown) s.batch],
+      vaccinations: vaccines.all,
+      date: DateTime.now(),
+    );
     final settings = context.watch<SettingsProvider>();
 
     return Scaffold(
@@ -83,6 +90,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     if (active.isEmpty)
                       const _EmptyHome()
                     else ...[
+                              if (todaySections.isNotEmpty)
+                        TodayTasksCard(sections: todaySections),
                               if (tasks.isNotEmpty)
                         TasksCard(tasks: tasks, batchById: batchById),
                       SingleChildScrollView(

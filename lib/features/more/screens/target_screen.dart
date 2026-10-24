@@ -176,6 +176,11 @@ class _TargetScreenState extends State<TargetScreen> {
                   child: const Text('Save targets'),
                 ),
                 OutlinedButton.icon(
+                  onPressed: () => _fill(TargetProgram.uyoya),
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: const Text('Use the Uyoya guide weights'),
+                ),
+                OutlinedButton.icon(
                   onPressed: () => _fill(TargetProgram.ross308),
                   icon: const Icon(Icons.auto_fix_high_outlined),
                   label: const Text('Fill with Ross 308 targets'),

@@ -44,3 +44,9 @@ final List<TextInputFormatter> decimalInputFormatters = [
 
 /// 1.85 -> "1.85 kg"
 String formatKg(double kg) => '${kg.toStringAsFixed(2)} kg';
+
+/// 1850 -> "1,850 g"
+String formatGrams(double grams) => '${formatNumber(grams)} g';
+
+/// 1.85 (kg) -> "1,850 g". Weights are saved in kg but shown in grams.
+String formatWeight(double kg) => formatGrams(kg * 1000);

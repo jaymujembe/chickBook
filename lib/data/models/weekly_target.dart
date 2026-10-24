@@ -32,9 +32,20 @@ class TargetProgram {
     WeeklyTarget(),
   ];
 
+  /// Expected bird weights from the "Uyoya Broilers" guide (General Broilers
+  /// Programme), at the end of weeks 1 to 6. The guide gives no FCR targets.
+  static const List<WeeklyTarget> uyoya = [
+    WeeklyTarget(weightG: 185),
+    WeeklyTarget(weightG: 465),
+    WeeklyTarget(weightG: 943),
+    WeeklyTarget(weightG: 1524),
+    WeeklyTarget(weightG: 2191),
+    WeeklyTarget(weightG: 2857),
+  ];
+
   /// Ross 308 / 308 FF "as-hatched" objectives from Aviagen's 2022 booklet,
   /// at the end of weeks 1 to 6 (days 7, 14, 21, 28, 35 and 42). Rounded.
-  /// Only a starting point: use the guide for your own breed.
+  /// Use the guide for your own breed if it is different.
   static const List<WeeklyTarget> ross308 = [
     WeeklyTarget(weightG: 213, fcr: 0.78),
     WeeklyTarget(weightG: 533, fcr: 1.01),

@@ -14,6 +14,7 @@ import '../providers/batch_detail_provider.dart';
 import '../providers/batch_provider.dart';
 import '../widgets/batch_card.dart';
 import '../../more/providers/settings_provider.dart';
+import '../../schedule/screens/care_schedule_screen.dart';
 
 class BatchDetailScreen extends StatelessWidget {
   const BatchDetailScreen({super.key, required this.batchId});
@@ -195,11 +196,11 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
                 icon: Icons.scale_outlined,
                 color: AppColors.slateText,
                 tint: AppColors.chipBackground,
-                title: '${formatKg(w.averageKg)} average',
+                title: '${formatWeight(w.averageKg)} average',
                 subtitle: _subtitle(
                   w.date,
                   '${formatNumber(w.birdsWeighed)} birds · '
-                  '${w.totalWeightKg.toStringAsFixed(2)} kg total',
+                  '${formatWeight(w.totalWeightKg)} total',
                 ),
                 onDelete: () => _deleteRecord((d) => d.deleteWeight(w)),
               ),
@@ -300,6 +301,15 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
                 ),
                 icon: const Icon(Icons.vaccines_outlined),
                 label: const Text('Vaccination schedule'),
+              ),
+                           OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CareScheduleScreen(batchId: batch.id!),
+                  ),
+                ),
+                icon: const Icon(Icons.checklist_rounded),
+                label: const Text('Daily plan'),
               ),
               const SizedBox(height: 8),
               Text('Manage batch', style: text.titleMedium),

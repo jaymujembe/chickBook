@@ -184,7 +184,7 @@ class _StatsPanel extends StatelessWidget {
             Expanded(
               child: _Stat(
                 label: 'Avg weight',
-                value: weight == null ? '-' : formatKg(weight),
+                value: weight == null ? '-' : formatWeight(weight),
                 caption: weightDay == null ? 'no weigh-in' : 'day $weightDay',
               ),
             ),

@@ -39,7 +39,7 @@ class SettingsProvider extends ChangeNotifier {
   List<VaccineStep> get vaccineProgram => _program ?? VaccineProgram.defaults;
 
   /// Your weekly weight and FCR targets, one for each of weeks 1 to 6.
-  List<WeeklyTarget> get targets => _targets ?? TargetProgram.none;
+   List<WeeklyTarget> get targets => _targets ?? TargetProgram.uyoya;
 
   bool get hasTargets => targets.any((t) => !t.isEmpty);
 
