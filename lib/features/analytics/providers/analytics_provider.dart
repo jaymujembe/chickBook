@@ -29,11 +29,14 @@ class AnalyticsProvider extends ChangeNotifier {
   Future<void> _reload(List<BatchSummary> summaries) async {
     final mortality = await _repo.allMortality();
     final feed = await _repo.allFeed();
+    final weights = await _repo.allWeights();
+    final sales = await _repo.allSales();
     // Stop if the screen is gone, or a newer update has already started.
     if (_disposed || !identical(summaries, _summaries)) return;
 
     _batches = [
-      for (final s in summaries) BatchAnalytics.build(s, mortality, feed),
+      for (final s in summaries)
+        BatchAnalytics.build(s, mortality, feed, weights, sales),
     ];
     _loading = false;
     notifyListeners();

@@ -12,6 +12,7 @@ import '../../features/batches/screens/log_feed_screen.dart';
 import '../../features/batches/screens/add_expense_screen.dart';
 import '../../features/vaccination/screens/vaccination_screen.dart';
 import '../../features/batches/screens/add_sale_screen.dart';
+import '../../features/batches/screens/add_weight_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -60,6 +61,12 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+    void _openAddWeight() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AddWeightScreen()),
+    );
+  }
+
   void _openQuickLog() {
     showModalBottomSheet<void>(
       context: context,
@@ -103,6 +110,16 @@ class _MainShellState extends State<MainShell> {
                                     onTap: () {
                     close();
                     _openLogFeed();
+                  },
+                ),
+                  QuickActionTile(
+                  icon: Icons.scale_outlined,
+                  label: 'Record weight',
+                  color: AppColors.slateText,
+                  tint: AppColors.chipBackground,
+                  onTap: () {
+                    close();
+                    _openAddWeight();
                   },
                 ),
                 QuickActionTile(

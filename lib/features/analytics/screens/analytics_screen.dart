@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -6,12 +5,14 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/batch_analytics.dart';
 import '../../../data/models/batch_summary.dart';
-import '../../../data/models/feed_record.dart';
+import '../../../data/models/weekly_target.dart';
 import '../../../shared/widgets/metric_card.dart';
 import '../../../shared/widgets/pill_chip.dart';
 import '../../batches/providers/batch_provider.dart';
+import '../../more/providers/settings_provider.dart';
+import '../../more/screens/target_screen.dart';
 import '../providers/analytics_provider.dart';
-import '../widgets/weekly_bars.dart';
+import '../widgets/compare_line_chart.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -27,6 +28,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final analytics = context.watch<AnalyticsProvider>();
+    final settings = context.watch<SettingsProvider>();
     final loading = context.watch<BatchProvider>().loading || analytics.loading;
     final all = analytics.batches;
 
@@ -38,31 +40,35 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     final totals = FlockTotals.of([for (final a in selected) a.summary]);
 
-    // How many weeks to show: up to the oldest batch's age, or the last
-    // week that has any records.
-    var weeks = 1;
-    for (final a in selected) {
-      final fromAge = a.summary.batch.ageInDays ~/ 7 + 1;
-      final fromData = a.lastActiveWeek + 1;
-      weeks = math.max(weeks, math.max(fromAge, fromData));
-    }
-    weeks = math.min(weeks, BatchAnalytics.maxWeeks);
-
-    final deaths = List<int>.filled(weeks, 0);
-    final feedKg = List<double>.filled(weeks, 0);
+    // Why birds were lost, added up across the batches shown
     final causes = <String, int>{};
     for (final a in selected) {
-      for (var w = 0; w < weeks; w++) {
-        deaths[w] += a.weeklyDeaths[w];
-        feedKg[w] += a.weeklyFeedKg[w];
-      }
       a.causes.forEach((k, v) => causes[k] = (causes[k] ?? 0) + v);
     }
 
-    final placed = totals.placed;
-    double pct(int d) => placed == 0 ? 0.0 : d / placed * 100;
-    final weekLabels = [for (var w = 0; w < weeks; w++) 'W${w + 1}'];
-    final bags = [for (final k in feedKg) k / FeedRecord.bagKg];
+    // Actual weight and FCR for each week: the average of the batches shown
+    const weeks = TargetProgram.weeks;
+    final actualWeightG = List<double?>.filled(weeks, null);
+    final actualFcr = List<double?>.filled(weeks, null);
+    for (var i = 0; i < weeks; i++) {
+      final ws = [
+        for (final a in selected)
+          if (a.weeklyWeightKg[i] != null) a.weeklyWeightKg[i]! * 1000,
+      ];
+      final fs = [
+        for (final a in selected)
+          if (a.weeklyFcr[i] != null) a.weeklyFcr[i]!,
+      ];
+      if (ws.isNotEmpty) {
+        actualWeightG[i] = ws.reduce((x, y) => x + y) / ws.length;
+      }
+      if (fs.isNotEmpty) {
+        actualFcr[i] = fs.reduce((x, y) => x + y) / fs.length;
+      }
+    }
+
+    final targetWeightG = [for (final t in settings.targets) t.weightG];
+    final targetFcr = [for (final t in settings.targets) t.fcr];
 
     return Scaffold(
       body: SafeArea(
@@ -127,42 +133,34 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         ),
                       ),
                       _Kpis(totals: totals),
-                      _ChartCard(
-                        title: 'Mortality by week',
-                        subtitle: 'Birds lost each week, as a % of birds placed',
-                        headline:
-                            '${totals.mortalityPercent.toStringAsFixed(1)}%',
-                        headlineCaption:
-                            '${formatNumber(totals.mortality)} birds',
-                        child: WeeklyBars(
-                          labels: weekLabels,
-                          values: [for (final d in deaths) pct(d)],
-                          valueLabels: [
-                            for (final d in deaths)
-                              d == 0 ? '0' : '${pct(d).toStringAsFixed(1)}%',
-                          ],
-                          color: AppColors.mortality,
-                        ),
+                      _CompareCard(
+                        title: 'Weight vs target',
+                        subtitle: 'Average bird weight at the end of each week',
+                        target: targetWeightG,
+                        actual: actualWeightG,
+                        format: (v) => '${formatNumber(v)} g',
+                        diffFormat: (d) =>
+                            '${d >= 0 ? '+' : '-'}${formatNumber(d.abs())} g',
+                        higherIsBetter: true,
+                        zeroBased: true,
+                      ),
+                      _CompareCard(
+                        title: 'FCR vs target',
+                        subtitle:
+                            'Feed given for each kg of bird. Lower is better.',
+                        target: targetFcr,
+                        actual: actualFcr,
+                        format: (v) => v.toStringAsFixed(2),
+                        diffFormat: (d) =>
+                            '${d >= 0 ? '+' : '-'}${d.abs().toStringAsFixed(2)}',
+                        higherIsBetter: false,
+                        zeroBased: false,
                       ),
                       _ChartCard(
                         title: 'Why birds were lost',
                         subtitle:
                             'From the cause you type when you record mortality',
                         child: _Causes(causes: causes),
-                      ),
-                      _ChartCard(
-                        title: 'Feed per week',
-                        subtitle: 'Bags of feed given each week',
-                        headline: '${formatBags(totals.feedBags)} bags',
-                        headlineCaption: '${formatNumber(totals.feedKg)} kg',
-                        child: WeeklyBars(
-                          labels: weekLabels,
-                          values: bags,
-                          valueLabels: [
-                            for (final b in bags) b == 0 ? '0' : formatBags(b),
-                          ],
-                          color: AppColors.feed,
-                        ),
                       ),
                       _ChartCard(
                         title: 'Batch comparison',
@@ -324,6 +322,242 @@ class _ChartCard extends StatelessWidget {
           child,
         ],
       ),
+    );
+  }
+}
+
+/// Target and actual for one measure (weight or FCR): a chart and a small
+/// table, one row for each week.
+class _CompareCard extends StatelessWidget {
+  const _CompareCard({
+    required this.title,
+    required this.subtitle,
+    required this.target,
+    required this.actual,
+    required this.format,
+    required this.diffFormat,
+    required this.higherIsBetter,
+    required this.zeroBased,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<double?> target;
+  final List<double?> actual;
+  final String Function(double) format;
+  final String Function(double) diffFormat;
+  final bool higherIsBetter;
+  final bool zeroBased;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final hasTarget = target.any((v) => v != null);
+    final hasActual = actual.any((v) => v != null);
+
+    return _ChartCard(
+      title: title,
+      subtitle: subtitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!hasTarget)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(left: 12),
+              decoration: BoxDecoration(
+                color: AppColors.amberTint,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Add your breed\'s weekly targets to compare against.',
+                      style: text.bodySmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TargetScreen(),
+                      ),
+                    ),
+                    child: const Text('Set targets'),
+                  ),
+                ],
+              ),
+            ),
+          if (hasTarget || hasActual)
+            CompareLineChart(
+              target: target,
+              actual: actual,
+              format: format,
+              zeroBased: zeroBased,
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'Record a weigh-in to see your actual line here.',
+                style: text.bodySmall,
+              ),
+            ),
+          const SizedBox(height: 12),
+          const Row(
+            spacing: 16,
+            children: [
+              _LegendItem(
+                label: 'Target',
+                color: AppColors.mutedText,
+                dashed: true,
+              ),
+              _LegendItem(
+                label: 'Actual',
+                color: AppColors.primary,
+                dashed: false,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _CompareTable(
+            target: target,
+            actual: actual,
+            format: format,
+            diffFormat: diffFormat,
+            higherIsBetter: higherIsBetter,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendItem extends StatelessWidget {
+  const _LegendItem({
+    required this.label,
+    required this.color,
+    required this.dashed,
+  });
+
+  final String label;
+  final Color color;
+  final bool dashed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 24,
+          height: 3,
+          child: dashed
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Container(width: 6, height: 3, color: color),
+                  ],
+                )
+              : Container(color: color),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+class _CompareTable extends StatelessWidget {
+  const _CompareTable({
+    required this.target,
+    required this.actual,
+    required this.format,
+    required this.diffFormat,
+    required this.higherIsBetter,
+  });
+
+  final List<double?> target;
+  final List<double?> actual;
+  final String Function(double) format;
+  final String Function(double) diffFormat;
+  final bool higherIsBetter;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
+    Widget cell(
+      String value, {
+      required int flex,
+      Alignment alignment = Alignment.center,
+      Color? color,
+      bool bold = false,
+    }) {
+      return Expanded(
+        flex: flex,
+        child: Align(
+          alignment: alignment,
+          child: Text(
+            value,
+            style: text.bodySmall?.copyWith(
+              color: color ?? AppColors.ink,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget row(int i) {
+      final t = target[i];
+      final a = actual[i];
+      var diff = '-';
+      Color? diffColor;
+      if (t != null && a != null) {
+        final d = a - t;
+        diff = diffFormat(d);
+        final good = higherIsBetter ? d >= 0 : d <= 0;
+        diffColor = good ? AppColors.primary : AppColors.redText;
+      }
+
+      return Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        color: i.isEven ? AppColors.canvas : null,
+        child: Row(
+          children: [
+            cell('Week ${i + 1}', flex: 2, alignment: Alignment.centerLeft),
+            cell(t == null ? '-' : format(t), flex: 3),
+            cell(a == null ? '-' : format(a), flex: 3, bold: true),
+            cell(diff, flex: 3, color: diffColor, bold: true),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: AppColors.chipBackground,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              cell('Week',
+                  flex: 2, alignment: Alignment.centerLeft, bold: true),
+              cell('Target', flex: 3, bold: true),
+              cell('Actual', flex: 3, bold: true),
+              cell('Difference', flex: 3, bold: true),
+            ],
+          ),
+        ),
+        for (var i = 0; i < target.length; i++) row(i),
+      ],
     );
   }
 }
@@ -541,8 +775,8 @@ class _EmptyAnalytics extends StatelessWidget {
           Text('Nothing to chart yet', style: text.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Add a batch and record some mortality and feed. Your charts '
-            'will appear here.',
+            'Add a batch and record some mortality, feed and weigh-ins. '
+            'Your charts will appear here.',
             style: text.bodySmall,
             textAlign: TextAlign.center,
           ),

@@ -5,11 +5,13 @@ import '../../../data/models/expense.dart';
 import '../../../data/models/feed_record.dart';
 import '../../../data/models/mortality_record.dart';
 import '../../../data/models/sale.dart';
+import '../../../data/models/weight_record.dart';
 import '../../../data/repositories/batch_repository.dart';
 import '../../../data/repositories/expense_repository.dart';
 import '../../../data/repositories/feed_repository.dart';
 import '../../../data/repositories/mortality_repository.dart';
 import '../../../data/repositories/sale_repository.dart';
+import '../../../data/repositories/weight_repository.dart';
 
 enum BatchFilter { all, active, completed }
 
@@ -20,11 +22,13 @@ class BatchProvider extends ChangeNotifier {
     FeedRepository? feedRepository,
     ExpenseRepository? expenseRepository,
     SaleRepository? saleRepository,
+    WeightRepository? weightRepository,
   })  : _batchRepo = batchRepository ?? BatchRepository(),
         _mortalityRepo = mortalityRepository ?? MortalityRepository(),
         _feedRepo = feedRepository ?? FeedRepository(),
         _expenseRepo = expenseRepository ?? ExpenseRepository(),
-        _saleRepo = saleRepository ?? SaleRepository() {
+        _saleRepo = saleRepository ?? SaleRepository(),
+        _weightRepo = weightRepository ?? WeightRepository() {
     load();
   }
 
@@ -33,6 +37,7 @@ class BatchProvider extends ChangeNotifier {
   final FeedRepository _feedRepo;
   final ExpenseRepository _expenseRepo;
   final SaleRepository _saleRepo;
+  final WeightRepository _weightRepo;
 
   List<BatchSummary> _summaries = [];
   bool _loading = true;
@@ -95,6 +100,11 @@ class BatchProvider extends ChangeNotifier {
 
   Future<void> recordSale(Sale sale) async {
     await _saleRepo.add(sale);
+    await load();
+  }
+
+  Future<void> recordWeight(WeightRecord record) async {
+    await _weightRepo.add(record);
     await load();
   }
 

@@ -13,6 +13,8 @@ import '../../vaccination/providers/vaccination_provider.dart';
 import '../providers/settings_provider.dart';
 import '../../../data/models/vaccination_record.dart';
 import 'vaccine_program_screen.dart';
+import '../../../data/models/weekly_target.dart';
+import 'target_screen.dart';
 
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
@@ -142,6 +144,7 @@ class _MoreScreenState extends State<MoreScreen> {
                 onRestore: _restore,
               ),
               _ProgramCard(steps: settings.vaccineProgram),
+              _TargetCard(targets: settings.targets),
               const _AboutCard(),
             ],
           ),
@@ -504,6 +507,79 @@ class _ProgramCard extends StatelessWidget {
             ),
             icon: const Icon(Icons.edit_outlined),
             label: const Text('Edit program'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TargetCard extends StatelessWidget {
+  const _TargetCard({required this.targets});
+
+  final List<WeeklyTarget> targets;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final lastIndex = targets.lastIndexWhere((t) => !t.isEmpty);
+
+    String summary = 'No targets set yet.';
+    if (lastIndex >= 0) {
+      final t = targets[lastIndex];
+      final parts = [
+        if (t.weightG != null) '${formatNumber(t.weightG!)} g',
+        if (t.fcr != null) 'FCR ${t.fcr!.toStringAsFixed(2)}',
+      ];
+      summary = 'Week ${lastIndex + 1}: ${parts.join(' · ')}';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.amberTint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.flag_outlined,
+                  color: AppColors.amberDark,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('Weekly targets', style: text.titleMedium),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Your breed\'s weight and FCR targets, compared with your real '
+            'weigh-ins on the Analytics tab.',
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Text(summary, style: text.titleMedium),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const TargetScreen()),
+            ),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit targets'),
           ),
         ],
       ),

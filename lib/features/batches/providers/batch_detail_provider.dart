@@ -3,10 +3,12 @@ import '../../../data/models/expense.dart';
 import '../../../data/models/feed_record.dart';
 import '../../../data/models/mortality_record.dart';
 import '../../../data/models/sale.dart';
+import '../../../data/models/weight_record.dart';
 import '../../../data/repositories/expense_repository.dart';
 import '../../../data/repositories/feed_repository.dart';
 import '../../../data/repositories/mortality_repository.dart';
 import '../../../data/repositories/sale_repository.dart';
+import '../../../data/repositories/weight_repository.dart';
 
 /// Holds the record lists for ONE batch while its details screen is open.
 class BatchDetailProvider extends ChangeNotifier {
@@ -17,10 +19,12 @@ class BatchDetailProvider extends ChangeNotifier {
     FeedRepository? feedRepository,
     ExpenseRepository? expenseRepository,
     SaleRepository? saleRepository,
+    WeightRepository? weightRepository,
   })  : _mortalityRepo = mortalityRepository ?? MortalityRepository(),
         _feedRepo = feedRepository ?? FeedRepository(),
         _expenseRepo = expenseRepository ?? ExpenseRepository(),
-        _saleRepo = saleRepository ?? SaleRepository() {
+        _saleRepo = saleRepository ?? SaleRepository(),
+        _weightRepo = weightRepository ?? WeightRepository() {
     load();
   }
 
@@ -33,11 +37,13 @@ class BatchDetailProvider extends ChangeNotifier {
   final FeedRepository _feedRepo;
   final ExpenseRepository _expenseRepo;
   final SaleRepository _saleRepo;
+  final WeightRepository _weightRepo;
 
   List<MortalityRecord> _mortality = [];
   List<FeedRecord> _feed = [];
   List<Expense> _expenses = [];
   List<Sale> _sales = [];
+  List<WeightRecord> _weights = [];
   bool _loading = true;
   bool _disposed = false;
 
@@ -45,6 +51,7 @@ class BatchDetailProvider extends ChangeNotifier {
   List<FeedRecord> get feed => _feed;
   List<Expense> get expenses => _expenses;
   List<Sale> get sales => _sales;
+  List<WeightRecord> get weights => _weights;
   bool get loading => _loading;
 
   @override
@@ -58,11 +65,13 @@ class BatchDetailProvider extends ChangeNotifier {
     final feed = await _feedRepo.getForBatch(batchId);
     final expenses = await _expenseRepo.getForBatch(batchId);
     final sales = await _saleRepo.getForBatch(batchId);
+    final weights = await _weightRepo.getForBatch(batchId);
     if (_disposed) return; // the screen was closed while we were loading
     _mortality = mortality;
     _feed = feed;
     _expenses = expenses;
     _sales = sales;
+    _weights = weights;
     _loading = false;
     notifyListeners();
   }
@@ -78,6 +87,9 @@ class BatchDetailProvider extends ChangeNotifier {
 
   Future<void> deleteSale(Sale sale) =>
       _delete(() => _saleRepo.delete(sale.id!));
+
+  Future<void> deleteWeight(WeightRecord record) =>
+      _delete(() => _weightRepo.delete(record.id!));
 
   Future<void> _delete(Future<void> Function() action) async {
     await action();

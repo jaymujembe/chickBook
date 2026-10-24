@@ -41,3 +41,6 @@ double? parseDecimal(String text) {
 final List<TextInputFormatter> decimalInputFormatters = [
   FilteringTextInputFormatter.allow(RegExp(r'^\d*[.,]?\d{0,2}')),
 ];
+
+/// 1.85 -> "1.85 kg"
+String formatKg(double kg) => '${kg.toStringAsFixed(2)} kg';

@@ -10,8 +10,8 @@ class AppDatabase {
   static const _dbName = 'chickbook.db';
 
   /// Go up by one every time the table design changes.
-  /// 1 = first version, 2 = added the settings table.
-  static const _dbVersion = 2;
+  /// 1 = first version, 2 = added settings, 3 = added weigh-ins.
+  static const _dbVersion = 3;
 
   /// The table design this version of the app understands.
   static int get schemaVersion => _dbVersion;
@@ -138,6 +138,7 @@ class AppDatabase {
     }
 
     await _createSettingsTable(db);
+    await _createWeightTable(db);
   }
 
   /// Runs when an older database is opened by a newer version of the app.
@@ -145,6 +146,9 @@ class AppDatabase {
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await _createSettingsTable(db);
+    }
+    if (oldVersion < 3) {
+      await _createWeightTable(db);
     }
   }
 
@@ -155,5 +159,22 @@ class AppDatabase {
         value TEXT NOT NULL
       )
     ''');
+  }
+
+  Future<void> _createWeightTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS weight_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        birds_weighed INTEGER NOT NULL,
+        total_weight_kg REAL NOT NULL,
+        notes TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_weight_records_batch '
+      'ON weight_records(batch_id)',
+    );
   }
 }

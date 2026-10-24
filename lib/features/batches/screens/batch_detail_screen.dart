@@ -38,6 +38,7 @@ class BatchDetailScreen extends StatelessWidget {
 enum _Section {
   mortality('Mortality'),
   feed('Feed'),
+  weights('Weights'),
   costs('Costs'),
   sales('Sales');
 
@@ -125,6 +126,7 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
   int _count(BatchDetailProvider d, _Section s) => switch (s) {
         _Section.mortality => d.mortality.length,
         _Section.feed => d.feed.length,
+        _Section.weights => d.weights.length,
         _Section.costs => d.expenses.length,
         _Section.sales => d.sales.length,
       };
@@ -181,6 +183,28 @@ class _BatchDetailViewState extends State<_BatchDetailView> {
           ],
         );
 
+        case _Section.weights:
+        if (detail.weights.isEmpty) {
+          return const _EmptyNote('No weigh-ins recorded yet.');
+        }
+        return Column(
+          spacing: 8,
+          children: [
+            for (final w in detail.weights)
+              _RecordTile(
+                icon: Icons.scale_outlined,
+                color: AppColors.slateText,
+                tint: AppColors.chipBackground,
+                title: '${formatKg(w.averageKg)} average',
+                subtitle: _subtitle(
+                  w.date,
+                  '${formatNumber(w.birdsWeighed)} birds · '
+                  '${w.totalWeightKg.toStringAsFixed(2)} kg total',
+                ),
+                onDelete: () => _deleteRecord((d) => d.deleteWeight(w)),
+              ),
+          ],
+        );
       case _Section.costs:
         if (detail.expenses.isEmpty) {
           return const _EmptyNote('No costs added yet.');

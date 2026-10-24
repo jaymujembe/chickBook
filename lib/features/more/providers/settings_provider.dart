@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../../data/models/vaccination_record.dart';
+import '../../../data/models/weekly_target.dart';
 import '../../../data/repositories/settings_repository.dart';
 
 class SettingsProvider extends ChangeNotifier {
@@ -14,6 +15,7 @@ class SettingsProvider extends ChangeNotifier {
   static const _farmNameKey = 'farm_name';
   static const _lastBackupKey = 'last_backup';
   static const _programKey = 'vaccine_program';
+  static const _targetsKey = 'weekly_targets';
 
   final SettingsRepository _repo;
 
@@ -22,6 +24,7 @@ class SettingsProvider extends ChangeNotifier {
   String? _farmName;
   DateTime? _lastBackup;
   List<VaccineStep>? _program; // null means "use the default program"
+  List<WeeklyTarget>? _targets; // null means "no targets set"
 
   /// The price per bird you expect to sell at. Null if you have not set one.
   double? get expectedPrice => _expectedPrice;
@@ -35,6 +38,11 @@ class SettingsProvider extends ChangeNotifier {
   /// The vaccines every new batch starts with.
   List<VaccineStep> get vaccineProgram => _program ?? VaccineProgram.defaults;
 
+  /// Your weekly weight and FCR targets, one for each of weeks 1 to 6.
+  List<WeeklyTarget> get targets => _targets ?? TargetProgram.none;
+
+  bool get hasTargets => targets.any((t) => !t.isEmpty);
+
   Future<void> load() async {
     final price = await _repo.get(_expectedPriceKey);
     _expectedPrice = price == null ? null : double.tryParse(price);
@@ -43,6 +51,7 @@ class SettingsProvider extends ChangeNotifier {
     final backup = await _repo.get(_lastBackupKey);
     _lastBackup = backup == null ? null : DateTime.tryParse(backup);
     _program = _decodeProgram(await _repo.get(_programKey));
+    _targets = _decodeTargets(await _repo.get(_targetsKey));
     notifyListeners();
   }
 
@@ -83,6 +92,16 @@ class SettingsProvider extends ChangeNotifier {
     );
   }
 
+  /// Saves your weekly targets (exactly six weeks).
+  Future<void> setTargets(List<WeeklyTarget> targets) async {
+    _targets = targets;
+    notifyListeners();
+    await _repo.set(
+      _targetsKey,
+      jsonEncode([for (final t in targets) t.toJson()]),
+    );
+  }
+
   List<VaccineStep>? _decodeProgram(String? raw) {
     if (raw == null) return null;
     try {
@@ -93,6 +112,24 @@ class SettingsProvider extends ChangeNotifier {
       ];
     } catch (_) {
       return null; // unreadable, so fall back to the default program
+    }
+  }
+
+  List<WeeklyTarget>? _decodeTargets(String? raw) {
+    if (raw == null) return null;
+    try {
+      final list = jsonDecode(raw) as List;
+      final parsed = [
+        for (final item in list)
+          WeeklyTarget.fromJson(item as Map<String, dynamic>),
+      ];
+      // Always exactly six weeks.
+      return [
+        for (var i = 0; i < TargetProgram.weeks; i++)
+          i < parsed.length ? parsed[i] : const WeeklyTarget(),
+      ];
+    } catch (_) {
+      return null;
     }
   }
 

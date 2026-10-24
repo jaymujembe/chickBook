@@ -150,6 +150,9 @@ class _StatsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final batch = summary.batch;
     final hasLosses = summary.mortality > 0;
+    final weight = summary.latestWeightKg;
+    final weightDay = summary.weightAgeDays;
+    final fcr = summary.fcr;
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -178,11 +181,19 @@ class _StatsPanel extends StatelessWidget {
               ),
             ),
             const VerticalDivider(width: 1),
-                       Expanded(
+            Expanded(
               child: _Stat(
-                label: 'Feed used',
-                value: '${formatBags(summary.feedBags)} bags',
-                caption: '${formatNumber(summary.feedKg)} kg',
+                label: 'Avg weight',
+                value: weight == null ? '-' : formatKg(weight),
+                caption: weightDay == null ? 'no weigh-in' : 'day $weightDay',
+              ),
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: _Stat(
+                label: 'FCR',
+                value: fcr == null ? '-' : fcr.toStringAsFixed(2),
+                caption: 'estimate',
               ),
             ),
           ],
