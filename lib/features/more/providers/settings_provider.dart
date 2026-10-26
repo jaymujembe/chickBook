@@ -16,6 +16,8 @@ class SettingsProvider extends ChangeNotifier {
   static const _lastBackupKey = 'last_backup';
   static const _programKey = 'vaccine_program';
   static const _targetsKey = 'weekly_targets';
+  static const _reminderOnKey = 'reminder_on';
+  static const _reminderTimeKey = 'reminder_time';
 
   final SettingsRepository _repo;
 
@@ -24,7 +26,14 @@ class SettingsProvider extends ChangeNotifier {
   String? _farmName;
   DateTime? _lastBackup;
   List<VaccineStep>? _program; // null means "use the default program"
-  List<WeeklyTarget>? _targets; // null means "no targets set"
+  List<WeeklyTarget>? _targets; // null means "use the guide's weights"
+  bool _reminderEnabled = true;
+  int _reminderHour = 6;
+  int _reminderMinute = 30;
+  bool _loaded = false;
+
+  /// True once the saved settings have been read.
+  bool get loaded => _loaded;
 
   /// The price per bird you expect to sell at. Null if you have not set one.
   double? get expectedPrice => _expectedPrice;
@@ -39,9 +48,14 @@ class SettingsProvider extends ChangeNotifier {
   List<VaccineStep> get vaccineProgram => _program ?? VaccineProgram.defaults;
 
   /// Your weekly weight and FCR targets, one for each of weeks 1 to 6.
-   List<WeeklyTarget> get targets => _targets ?? TargetProgram.uyoya;
+  List<WeeklyTarget> get targets => _targets ?? TargetProgram.uyoya;
 
   bool get hasTargets => targets.any((t) => !t.isEmpty);
+
+  /// Daily reminder notifications: on or off, and what time of day.
+  bool get reminderEnabled => _reminderEnabled;
+  int get reminderHour => _reminderHour;
+  int get reminderMinute => _reminderMinute;
 
   Future<void> load() async {
     final price = await _repo.get(_expectedPriceKey);
@@ -52,6 +66,19 @@ class SettingsProvider extends ChangeNotifier {
     _lastBackup = backup == null ? null : DateTime.tryParse(backup);
     _program = _decodeProgram(await _repo.get(_programKey));
     _targets = _decodeTargets(await _repo.get(_targetsKey));
+
+    _reminderEnabled = (await _repo.get(_reminderOnKey)) != '0';
+    final parts = (await _repo.get(_reminderTimeKey))?.split(':');
+    if (parts != null && parts.length == 2) {
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h != null && m != null && h >= 0 && h < 24 && m >= 0 && m < 60) {
+        _reminderHour = h;
+        _reminderMinute = m;
+      }
+    }
+
+    _loaded = true;
     notifyListeners();
   }
 
@@ -99,6 +126,22 @@ class SettingsProvider extends ChangeNotifier {
     await _repo.set(
       _targetsKey,
       jsonEncode([for (final t in targets) t.toJson()]),
+    );
+  }
+
+  Future<void> setReminderEnabled(bool on) async {
+    _reminderEnabled = on;
+    notifyListeners();
+    await _repo.set(_reminderOnKey, on ? '1' : '0');
+  }
+
+  Future<void> setReminderTime(int hour, int minute) async {
+    _reminderHour = hour;
+    _reminderMinute = minute;
+    notifyListeners();
+    await _repo.set(
+      _reminderTimeKey,
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}',
     );
   }
 

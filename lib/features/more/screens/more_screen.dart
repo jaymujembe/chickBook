@@ -15,6 +15,7 @@ import '../../../data/models/vaccination_record.dart';
 import 'vaccine_program_screen.dart';
 import '../../../data/models/weekly_target.dart';
 import 'target_screen.dart';
+import '../../../data/services/reminder_service.dart';
 
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
@@ -145,6 +146,7 @@ class _MoreScreenState extends State<MoreScreen> {
               ),
               _ProgramCard(steps: settings.vaccineProgram),
               _TargetCard(targets: settings.targets),
+              const _ReminderCard(),
               const _AboutCard(),
             ],
           ),
@@ -580,6 +582,123 @@ class _TargetCard extends StatelessWidget {
             ),
             icon: const Icon(Icons.edit_outlined),
             label: const Text('Edit targets'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReminderCard extends StatelessWidget {
+  const _ReminderCard();
+
+  Future<void> _pickTime(
+    BuildContext context,
+    SettingsProvider settings,
+  ) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: settings.reminderHour,
+        minute: settings.reminderMinute,
+      ),
+    );
+    if (picked != null) {
+      await settings.setReminderTime(picked.hour, picked.minute);
+    }
+  }
+
+  Future<void> _sendTest(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final allowed = await ReminderService.instance.ensurePermission();
+    if (!allowed) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Notifications are blocked. Allow them for chickBook in your '
+            'phone settings.',
+          ),
+        ),
+      );
+      return;
+    }
+    await ReminderService.instance.showTest();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final settings = context.watch<SettingsProvider>();
+    final time = TimeOfDay(
+      hour: settings.reminderHour,
+      minute: settings.reminderMinute,
+    ).format(context);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.greenTint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.notifications_active_outlined,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Daily reminders', style: text.titleMedium)),
+              Switch(
+                value: settings.reminderEnabled,
+                onChanged: (on) async {
+                  await settings.setReminderEnabled(on);
+                  if (on) await ReminderService.instance.ensurePermission();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Each morning you get a notification with what to do that day '
+            'for every running batch, from the daily plan.',
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: Text('Remind me at', style: text.bodyMedium)),
+              TextButton(
+                onPressed: settings.reminderEnabled
+                    ? () => _pickTime(context, settings)
+                    : null,
+                child: Text(time),
+              ),
+            ],
+          ),
+          OutlinedButton.icon(
+            onPressed: () => _sendTest(context),
+            icon: const Icon(Icons.notifications_outlined),
+            label: const Text('Send a test reminder'),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'On Samsung and some other phones, open Settings > Apps > '
+            'chickBook > Battery and choose "Unrestricted". Otherwise the '
+            'phone may delay or skip reminders.',
+            style: text.bodySmall,
           ),
         ],
       ),
